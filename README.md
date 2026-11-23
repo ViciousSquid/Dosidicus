@@ -37,7 +37,7 @@ python main.py
 ## [Manifesto](https://github.com/ViciousSquid/Dosidicus/wiki/Cognitive-Sandbox-Manifesto-%7C-Artificial-Life-and-Transparent-Neural-Systems) | [Changelog](https://github.com/ViciousSquid/Dosidicus/wiki/changelog) | [Wiki](https://github.com/ViciousSquid/Dosidicus/wiki) (57 pages)
 
 ---
-#### This project does not endorse and is not way affiliated with the (scam) $DOSIDICUS memecoin that has been created by third parties
+#### This project does not endorse and is not affiliated with the (scam) '$DOSIDICUS' memecoin that has been created by third parties
 
 
 ## **Why this exists**
