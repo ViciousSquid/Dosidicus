@@ -1,7 +1,7 @@
 # Neural rock throwing
 
-The review of `e872044` is developed on **UNSTABLE only**. CANARY and main are
-unchanged. The unrelated open tasks in the evolution handoff remain separate.
+This page describes the rock- and poop-throwing implementation in the 3.5.0
+source tree. The shared implementation is used by desktop and Android.
 
 `src/throwing.py` is shared by desktop and Android, without Qt or Kivy imports.
 The existing action-neuron competition decides whether to throw or drop, with
@@ -30,6 +30,11 @@ is clipped at the first physical tank boundary, so a landing cannot falsely
 hit something beyond that point. One rock can strike once. Android uses the
 same flight and swept-contact functions, subdividing slow render frames
 without changing the one-second cognitive cadence.
+
+Rock throwing is an encounter behaviour, so it is only available when a
+Multiplayer visit is taking place. The resident and visitor continue to use
+their own brains; see [the life-cycle guide](life-cycle.md) for what enabling
+Multiplayer does and does not make a squid do.
 
 ## Remote bodies, local brains
 
