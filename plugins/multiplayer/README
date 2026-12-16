@@ -1,6 +1,10 @@
 # 🦑 Multiplayer
 
-**See it happen: the story gallery, `docs/story-gallery/README.md`** - four
+**Start here:** [the life-cycle guide](docs/life-cycle.md) explains the four
+ordinary life chapters, why offline life is complete, what enabling
+Multiplayer actually does, how a visit works, and what reproduction can cost.
+
+**See it happen:** the story gallery, `docs/story-gallery/README.md` - four
 squid in four homes, linked by friend codes over the internet and left alone
 for five minutes (the full page is `docs/story-gallery/index.html`).
 
@@ -30,13 +34,19 @@ That notice is shown the first time multiplayer is enabled (remembered as
 `[Multiplayer] risk_notice_shown` in `config.ini`). It is the whole bargain.
 
 **Whether to mollycoddle your squid or foster its independence is up to you.**
-Keep multiplayer off and it never meets another squid: it cannot fight, it
-cannot mate, and no egg is ever laid - reproduction has no other way to
-happen. Turn multiplayer on and it can swim off into other tanks - when its
-own network decides to: it grows a sense for another aquarium nearby the first
-time it hears one, and leaves only while that is driving it to explore
-(`docs/social-network.md`, section 8). Over there its own brain - not you, and
-not the other player - decides what it does with whoever it meets.
+Keep Multiplayer off and it never meets another squid: it cannot fight,
+visit, receive a visitor or mate through this system. That is still a whole
+life. The ordinary stages are hatchling, finding out, looking after itself and
+grown up. By default, adulthood requires one hour of age, at least one known
+consequence of its own actions and at least one learned action; it is not
+awarded by age alone. See [the life-cycle guide](docs/life-cycle.md).
+
+Turn Multiplayer on and it becomes possible for another tank to be heard.
+The squid grows an `aquarium_nearby` sense the first time that matters, and
+leaves only when its own exploring action is active and that sense excites
+exploration (`docs/social-network.md`, section 8). Enabling the plugin is not
+a command to leave. During a visit its own brain decides what it does and when
+it comes home - not you and not the other player.
 
 What it can find out there:
 
@@ -54,19 +64,23 @@ What it can find out there:
   consequences, counted in each squid's statistics and towards the
   Fisticuffs!, Scuffle, Tussle and Slugfest achievements (see
   [docs/fights.md](docs/fights.md)).
-- **A mate.** Two squid that stay in contact for 2 seconds during a visit get
-  one 2% roll for that visit (see [Reproduction](#reproduction)). Only the
-  host tank's resident is affected: it lays an egg and becomes a parent.
+- **A mate.** If two squid stay within reach for 2 seconds during a visit,
+  the host makes one 2% roll for the whole visit (see [Reproduction](#reproduction)).
+  Only the resident can become the parent, and only if it is at home, able to
+  move, in the living lifecycle state and grown up. Going online is not
+  breeding, and the player cannot arrange the roll.
 
 The risk, in full:
 
-1. **A parent stops eating.** It will not touch food again, stays home with its
-   egg, grows hungry on the ordinary metabolism and, once starving, loses
-   health until it dies. Starting from a fed squid that takes roughly 20-30
-   minutes of play at normal speed; sleep pauses it, medicine only delays it.
-2. **When it dies, its egg hatches** into a new squid with a newborn brain. The
-   parent's save, memories and learning are gone; its achievements carry on,
-   CIRCLE OF LIFE among them.
+1. **A parent stops eating and visiting.** It stays with its egg. Hunger
+   continues to rise through ordinary metabolism; at the starvation threshold
+   (90 by default) it begins losing health. Sickness or injuries can also kill
+   it, as they can any squid. There is no fixed wall-clock lifespan: play-time,
+   sleep and its condition matter.
+2. **When it dies, its egg hatches** into a new squid. The heir receives half
+   of each parent's synapses between newborn neurons, with some inherited
+   weights mutated. It does not inherit either parent's grown neurons, learned
+   synapses or memories. The parent's headstone remains in the tank.
 
 Neither risk can be undone once the roll has gone against you - which is why
 the choice is made before the first visit, not after.
@@ -363,14 +377,20 @@ The load-bearing one is `PluginDoesNotChooseBehaviourTests` in the Stage 1 file.
 Every other test could pass while this plugin quietly decided what a visitor did;
 that one fails if it does.
 
-## Not built yet
+## Limits of the 3.5.0 implementation
 
-Signalling, gossip, asynchronous visits to offline tanks, internet transport,
-and any social behaviour beyond individual-specific memory and the
-host-resolved consequences above.
+Multiplayer is direct, synchronous peer-to-peer play. It does **not** provide
+a public player directory, matchmaking, lobbies, a gameplay relay, or visits
+to a tank while its owner is offline. The STUN request used when a player
+presses **Get my code** discovers the outside UDP endpoint; it does not carry
+gameplay. There is no central account or server-side save.
 
-Neural rock throwing, impact replay protection, protocol 4 and Android remote-mind visits:
-see [docs/rocks.md](docs/rocks.md).
+The social system is not limited to individual memories: the current build
+also grows social senses and neurons and applies encounter-driven learning to
+how a squid approaches other squid and aquariums. See
+[the social network](docs/social-network.md) and
+[social learning](docs/social-learning.md). The wire-level details, including
+what is and is not private, are in [the protocol guide](docs/protocol.md).
 
 
 Playing with a friend over the internet
