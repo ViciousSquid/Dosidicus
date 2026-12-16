@@ -1,7 +1,6 @@
 # Mating, eggs and inheritance
 
-Reproduction only ever happens during a visit, so a squid whose owner never
-enables multiplayer never mates and never lays an egg.
+Reproduction is an optional and rare consequence of a multiplayer visit. A squid kept offline can live a complete life without mating. For the wider context - including the four ordinary life chapters and the meaning of going online - see [the life-cycle guide](life-cycle.md).
 
 ## Mating
 
@@ -12,7 +11,7 @@ contest (`HostBody._resolve_contact`):
 - if the visitor stays within reach of the resident for **2 seconds**, the
   host makes **one roll for the whole visit**, at **2%** (`config.ini`
   `[Lifecycle] mating_chance`, `mating_contact_seconds`);
-- only a resident that is at home, alive and has never reproduced can mate.
+- only the **resident** in the host tank can become the parent. It must be in the living lifecycle stage, at home, able to move, and grown up; a parent cannot reproduce a second time. Maturity is not age alone: by default it requires one hour of life, at least one known consequence of its actions, and at least one learned action (`src/life_journey.py`).
 
 On success the resident becomes a parent and lays its egg in its own tank, in
 one record and one save (`src/lifecycle.py`); a pixel heart beats over the
@@ -20,22 +19,11 @@ pair; the visitor is told (and remembers the mating against that individual).
 
 ## The parent and the egg
 
-A parent stops eating. Its hunger rises as anyone's does; once starving, it
-loses health until it dies (`CIRCLE OF LIFE` achievement). Then its egg hatches - into a New
-Game, shown by the ordinary New Game egg animation, handed over from the egg
-pixel for pixel. The parent's headstone stays in the tank.
+A parent stops eating and cannot visit another tank. Its hunger continues to rise through ordinary metabolism; once it reaches the starvation threshold (90 by default), it loses health until it dies. Sickness or injuries can also kill a parent, as they can any squid. The egg then hatches into a new squid through the ordinary New Game sequence. The parent's headstone stays in the tank. The parent-to-egg transition is saved as one lifecycle record and cannot be cancelled.
 
 ## Death, and what comes after
 
-Any squid can die, not only a parent (`src/lifecycle.py`): of **neglect**
-(left at its hungriest for 5 minutes of play), of **sickness** left 10
-minutes without medicine, of its **injuries** once rocks and fights have left
-it no health, or - a
-parent - **starved**. A headstone is laid where it died, and its epitaph keeps
-its name, how long it lived and its fights won and lost (hover on desktop,
-tap on Android). A few seconds later a new squid hatches in the same tank:
-from the parent's egg if there is one, otherwise from a fresh egg. Headstones
-are never removed.
+Any squid can die, not only a parent (`src/lifecycle.py`): of **neglect** (hunger at 100 for 300 seconds of play), of **sickness** left untreated for 600 seconds of play, or of **injuries** that reduce health to zero. A parent can also die from starvation after it stops eating. A headstone is laid where it died, and its epitaph keeps its name, how long it lived and its fights won and lost (hover on desktop, tap on Android). After death, the parent's egg hatches if one exists; otherwise a fresh squid hatches. Headstones are never removed.
 
 ## Android
 
