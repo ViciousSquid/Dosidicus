@@ -11,7 +11,9 @@ Two squid can start with the same personality and end up nothing alike.
 
 That divergence is not scripted anywhere. It comes from four things a squid
 does with every encounter, each recorded so the player can always see why its
-squid is the way it is.
+squid is the way it is. These are optional online experiences: without
+Multiplayer encounters there are no peer memories or encounter-driven social
+changes. The ordinary, non-social learning continues offline; see [the life-cycle guide](life-cycle.md).
 
 ## 1. It grows what it needs - from what happened
 
