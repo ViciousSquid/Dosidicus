@@ -1,7 +1,10 @@
 # Fights
 
 Short, comical scuffles under one cartoon cloud - with real, lasting
-consequences, and a reason for everything.
+consequences, and a reason for everything. Fights are an optional consequence
+of Multiplayer encounters; a squid kept offline cannot fight another squid.
+The offline/online distinction and the broader life stages are covered in
+[the life-cycle guide](life-cycle.md).
 
 Two questions are kept apart on purpose:
 

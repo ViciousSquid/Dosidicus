@@ -37,6 +37,9 @@ they went.
 A squid that has grown no social sense or neuron has a blank Social page
 with one line, translated into every language (`social_tab_no_neurons`):
 "This squid has not grown any socialisation neurons: Enable Multiplayer".
+This is an invitation to try the optional social system, not a warning that
+the squid's life is incomplete. The first four life chapters can be completed
+offline; see [the life-cycle guide](life-cycle.md).
 
 ## Neuron Laboratory
 

@@ -7,7 +7,8 @@ within the network, which encodes what this one squid has come to know about
 other squid and how it behaves around them.
 
 A squid whose owner never enables multiplayer never meets another squid, and
-never grows any of it.
+never grows any of it. That is not an incomplete life: the first four chapters
+end with a grown squid, and the wider-water chapter is optional. See [the life-cycle guide](life-cycle.md).
 
 ## 1. How another squid reaches the brain
 

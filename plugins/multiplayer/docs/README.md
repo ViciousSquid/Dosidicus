@@ -6,7 +6,7 @@ alone for five minutes, with every thought, neuron and visit as it was
 recorded ([the full page](../../../docs/story-gallery/index.html)).
 
 Players enable the possibility of encounters. Squid make their own decisions.
-Evolution emerges from the consequences.
+Evolution emerges from the consequences. **Multiplayer is optional:** the first four chapters of a squid's life are complete without it. Start with [the life-cycle guide](life-cycle.md) for the distinction between staying offline, enabling the plugin and a squid actually venturing out.
 
 **How players find one another:** on one home network the tanks hear each
 other by themselves. Anywhere else, both players open *Friends*, press *Get my
@@ -18,6 +18,7 @@ over the internet").
 
 | Document | What it covers |
 |---|---|
+| [The squid's life: offline, online and what comes after](life-cycle.md) | The four ordinary life chapters, why offline life is complete, how online discovery and visits work, and the optional risks of multiplayer and reproduction |
 | [The social network](social-network.md) | How another squid reaches the brain (vision, closeness, memory), and the small network of social senses and neurons that grows inside the squid's own network - what grows, when, how it is wired, how it can change for good |
 | [Social learning](social-learning.md) | How encounters change a squid: what it remembers of individuals and what it forgets, how it recognises them, how every encounter moves how it meets strangers, and why two squid born alike diverge |
 | [Fights](fights.md) | Predisposition (the grown aggression neuron) versus ability (body, experience, commitment), what a fight costs, and the record kept of every one |
