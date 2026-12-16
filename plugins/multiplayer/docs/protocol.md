@@ -1,10 +1,11 @@
 # The multiplayer protocol
 
-What two Dosidicus instances say to each other on a LAN, in what order, and
-what every message contains. Field names, constants and limits are taken from
-the code (encounter protocol **4**); every JSON example was produced by the
-code's own `to_payload()` methods, or copied from the dict literal that builds
-the message where there is no class.
+What two Dosidicus instances say to each other on a local network or through
+a direct internet friend link, in what order, and what every message contains.
+Field names, constants and limits are taken from the 3.5.0 code (encounter
+protocol **4**); every JSON example was produced by the code's own
+`to_payload()` methods, or copied from the dict literal that builds the message
+where there is no class.
 
 Related reading: the plugin's [README](../README) (rules, consent modes,
 running two instances), [rocks.md](rocks.md) (throws and impacts),
@@ -18,10 +19,13 @@ running two instances), [rocks.md](rocks.md) (throws and impacts),
 ### 1.1 Purpose
 
 A squid can leave its own tank and visit another player's tank on the same
-LAN. It goes when its own network decides to (see 5.2), the other tank's host
-agrees to let it in, and for the length of the visit the two squid share one
-tank: each can see the other, compete for objects, throw things at the other,
-fight or mate, and each remembers the individual afterwards.
+LAN or through a direct internet friend link. It goes when its own network
+decides to (see 5.2), the other tank's host agrees to let it in, and for the
+length of the visit the two squid share one tank: each can see the other,
+compete for objects, throw things at the other, fight or mate, and each
+remembers the individual afterwards. Enabling Multiplayer alone does not
+make the squid leave; the optional life stages and venturing conditions are
+described in [the life-cycle guide](life-cycle.md).
 
 ### 1.2 The remote mind
 
@@ -65,11 +69,14 @@ every remote-mind message.
 - **The only weights that ever cross are a gamete**: after a mating, a random
   half of the visitor's synapses between the neurons every newborn has, sent
   to the host for the egg (4.8).
-- **There is no authentication or encryption.** Everything is UDP multicast:
-  every instance on the group receives every datagram, and "addressed" in this
-  document means a field that receivers filter on, not a private channel. A
-  visit id works as an unauthenticated token (7.6). The design target is a
-  trusted LAN.
+- **There is no cryptographic authentication or encryption.** Local peers
+  discover one another using UDP multicast; internet friends exchange the
+  same protocol over direct UDP unicast to the saved peer address. The friend
+  code's invitation value is an admission token used by the receiver to decide
+  whether to listen to a new internet address; it does not encrypt or sign the
+  later messages. A visit id and node id are not cryptographic identities
+  (7.6). Only link tanks with people you trust, and do not treat the protocol
+  as safe against a hostile peer or network.
 
 ### 1.4 Node id versus squid uuid
 
@@ -115,30 +122,35 @@ plugin never does.
 
 | Setting | Value | Source |
 |---|---|---|
-| Protocol | IPv4 UDP multicast | `mp_network_node.py` |
+| Protocol | IPv4 UDP: multicast for local discovery and presence; direct unicast for configured internet friends | `mp_network_node.py` |
 | Group : port | `224.3.29.71 : 10000` (`MULTICAST_GROUP`, `MULTICAST_PORT`) | `mp_constants.py` |
 | TTL | `IP_MULTICAST_TTL = 2` (can cross one router) | `NetworkNode.initialize_socket_structure` |
 | Loopback | `IP_MULTICAST_LOOP = 1`, so two instances on one machine hear each other | same |
 | Bind | `('', 10000)` with `SO_REUSEADDR` (and `SO_REUSEPORT` where available), so several instances share the port | same |
 | Membership | joined on every usable local IPv4 address (ranked 192.168 > 172.16-31 > 10 > other; loopback and link-local skipped), then once more on `0.0.0.0` | `_get_all_send_ips` |
-| Sending | each datagram is sent once **per interface** in that list, setting `IP_MULTICAST_IF` before each `sendto` | `send_message` |
+| Sending | multicast copies are sent on each valid local interface; the same message is also sent directly to configured friend endpoints | `send_message`, `_send_to_friends` |
 | Receiving | a daemon listener thread calls `recvfrom(65535)` (`RECEIVE_BUFFER_SIZE`) with a 0.1 s timeout and puts raw bytes on a queue (max 500 entries; when full, the oldest entry is discarded) | `_listen_for_multicast` |
 | Draining | a 50 ms `QTimer` on the Qt thread decodes the queue and dispatches handlers | `_process_network_node_queue` |
 | Reconnect | a dead socket or listener is rebuilt, at most every 5 s (`connection_retry_interval`) | `try_reconnect`, `watchdog_check` |
+| Friend links | `direct_peers` stores the explicitly added internet endpoints; outgoing packets are sent to those addresses as UDP unicast, with the peer's invitation value where applicable | `add_friend`, `_send_to_friends`, `_admit` |
+| Public endpoint discovery | when the player presses **Get my code**, a STUN binding request discovers the public IPv4 address and mapped UDP port; STUN does not carry gameplay | `find_public_endpoint`, `friend_link.py` |
 | Override | a `MULTICAST_BIND_IP` constant, if added to `mp_constants.py`, replaces the auto-detected local IP (shown in the UI and sent as `object_sync.node_info.ip`); it does not change the interfaces used | `_get_local_ip` |
 
-Because every datagram goes out on several interfaces and the receiver is
-joined on several, one logical message usually arrives two or three times on
-the same machine; the de-duplication in 2.6 removes the copies.
+Because multicast datagrams go out on several interfaces and the receiver is
+joined on several, one logical LAN message can arrive more than once. A peer
+that is also linked directly can receive a multicast copy and a unicast copy.
+The de-duplication in 2.6 removes duplicate messages.
 
 ### 2.2 Discovery
 
-There is no handshake and no peer list on the wire. A peer exists when its
-`heartbeat` is heard.
+There is no central directory or matchmaking handshake. A peer is noticed
+when its `heartbeat` is heard, either on the local multicast group or over a
+direct friend link.
 
 - `heartbeat` is sent from the world-sync tick when more than 8 s have passed
   since the last one (so roughly every 8-9 s), and once on demand from the
-  menu's *Refresh connections*.
+  menu's *Refresh connections*. It is multicast for LAN discovery and also
+  sent directly to configured friend endpoints.
 - Each heartbeat received stores `_peers_last_heard[payload.node_id] = now`.
 - An aquarium counts as nearby while some peer was heard within
   `HEARD_WITHIN = 30.0` s (`src/venturing.py`). Every sync tick (0.5 s) the
@@ -1032,16 +1044,27 @@ and a test holds it to `FORBIDDEN_KEYS`. `heartbeat` carries its position.
   crossing by accident or by a careless peer - not from a determined forger.
 - Only the remote-mind messages are listened for among those that act on a
   squid. The legacy `squid_return`, `rock_throw` and `squid_move` are not.
-- There is no encryption and no rate limiting. The design assumes a trusted
-  LAN.
+- There is no encryption, cryptographic authentication or general rate
+  limiting. The invitation value reduces unsolicited internet admission, but
+  it is not a message signature: a peer that can send accepted packets is not
+  cryptographically identified. Treat the connection as peer-to-peer play
+  with people you trust, not as a secure transport for private data.
 
 ---
+
+The internet friend-link layer is deliberately small: a friend code is 15
+characters and encodes the public IPv4 address, mapped port, an invitation
+value and a check character. The code is generated when the player asks for
+it. STUN only returns the endpoint observed by the public server; it is not a
+relay, account service or matchmaking service. See the plugin [README](../README)
+for the player steps and router limitations.
 
 ## 8. Where in the code
 
 | Concern | Where |
 |---|---|
-| Socket, envelope, compression, receive pipeline, de-duplication, `known_nodes` | `plugins/multiplayer/mp_network_node.py` (`NetworkNode`) |
+| Socket, envelope, multicast and direct friend sends, receive pipeline, admission, de-duplication, `known_nodes` | `plugins/multiplayer/mp_network_node.py` (`NetworkNode`) |
+| Friend-code encoding, invitation and STUN endpoint discovery | `plugins/multiplayer/friend_link.py` |
 | zlib helpers, node-id helper | `plugins/multiplayer/network_utilities.py` |
 | Group, port, packet size, sync interval | `plugins/multiplayer/mp_constants.py` |
 | Hook registration (`on_network_<type>` → handler) | `mp_plugin_logic.py`, `MultiplayerPlugin._register_hooks` |
