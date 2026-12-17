@@ -33,7 +33,7 @@ turn it on from the Plugin manager.
 That notice is shown the first time multiplayer is enabled (remembered as
 `[Multiplayer] risk_notice_shown` in `config.ini`). It is the whole bargain.
 
-**Whether to mollycoddle your squid or foster its independence is up to you.**
+## Whether to mollycoddle your squid or foster its independence is up to you.
 Keep Multiplayer off and it never meets another squid: it cannot fight,
 visit, receive a visitor or mate through this system. That is still a whole
 life. The ordinary stages are hatchling, finding out, looking after itself and
