@@ -1931,17 +1931,23 @@ class Squid:
         # current_speed used to be written in five places and read in none;
         # movement always used base_squid_speed, so "flee at double speed" and
         # the startle speed boost were both invisible. It is now a real factor.
-        h_speed = self.base_squid_speed * self.speed_multiplier()
-        v_speed = self.base_vertical_speed * self.speed_multiplier()
+        h_speed = self.base_squid_speed * self.speed_multiplier() * self.animation_speed
+        v_speed = self.base_vertical_speed * self.speed_multiplier() * self.animation_speed
+
+        if visible_food:
+            # No further than the food. A full stroke at 2x speed is longer
+            # than the squid, which could swim past its meal and back for good.
+            h_speed = min(h_speed, abs(closest_food[0] - (self.squid_x + self.squid_width // 2)))
+            v_speed = min(v_speed, abs(closest_food[1] - (self.squid_y + self.squid_height // 2)))
 
         if self.squid_direction == "left":
-            squid_x_new -= h_speed * self.animation_speed
+            squid_x_new -= h_speed
         elif self.squid_direction == "right":
-            squid_x_new += h_speed * self.animation_speed
+            squid_x_new += h_speed
         elif self.squid_direction == "up":
-            squid_y_new -= v_speed * self.animation_speed
+            squid_y_new -= v_speed
         elif self.squid_direction == "down":
-            squid_y_new += v_speed * self.animation_speed
+            squid_y_new += v_speed
 
         # The tank's edges stop the squid - unless, with multiplayer on, its own
         # network is taking it out (src/venturing.py): then it may reach the
