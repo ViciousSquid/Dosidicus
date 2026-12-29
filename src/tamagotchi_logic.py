@@ -22,7 +22,6 @@ from .plugin_manager import PluginManager
 from .brain_neuron_hooks import BrainNeuronHooks
 from .brain_neuron_outputs import NeuronOutputMonitor
 from .vision_worker import VisionWorker, create_squid_vision_state, extract_scene_objects
-from .image_cache import ImageCache
 
 from .custom_brain_loader import (
     get_custom_brain_save_data, 
@@ -1550,20 +1549,7 @@ class TamagotchiLogic:
 
             # === SLEEP ANIMATION (swaps between sleep1.png and sleep2.png) ===
             if getattr(self.squid, 'is_sleeping', False):
-                self.sleep_frame = (self.sleep_frame + 1) % 2
-                
-                try:
-                    # Reuse the shared image cache instead of decoding the PNG
-                    # from disk on every tick while the squid sleeps.
-                    if self.sleep_frame == 0:
-                        pix = ImageCache.get_pixmap(os.path.join("images", "sleep1.png"))
-                    else:
-                        pix = ImageCache.get_pixmap(os.path.join("images", "sleep2.png"))
-
-                    if not pix.isNull() and hasattr(self.squid, 'squid_item'):
-                        self.squid.squid_item.setPixmap(pix)
-                except Exception as e:
-                    print(f"Sleep animation error: {e}")
+                self._show_next_sleep_frame()
 
                 # Sleep physiology is driven by elapsed simulation time.
                 # update_simulation() normally runs once per second at 1x speed.
@@ -2377,6 +2363,15 @@ class TamagotchiLogic:
         # Check if the squid should enter the curious state
         if self.squid.curiosity > 80 and self.mental_states_enabled:
             self.check_for_curiosity()
+
+    def _show_next_sleep_frame(self):
+        """Swap between the two sleeping pictures, drawn by the squid itself:
+        at the tank's scale and in its own colour. The image files used to be
+        set here as they are, so on a 1080p screen a squid was twice its size
+        and lost its colour while it slept."""
+        self.sleep_frame = (self.sleep_frame + 1) % 2
+        self.squid.current_frame = self.sleep_frame
+        self.squid.update_squid_image()
 
     def move_objects(self):
         self.move_foods()

@@ -312,3 +312,26 @@ def test_on_desktop_the_squid_is_in_front_of_a_headstone_and_can_push_it():
     if pusher.push_animation is not None:
         pusher.push_animation.setCurrentTime(pusher.push_animation.duration())
     assert stone.pos().x() == 380
+
+
+def test_a_sleeping_squid_keeps_its_size_and_its_colour_on_every_screen():
+    from src.tamagotchi_logic import TamagotchiLogic
+    for screen in ((2880, 1920), (2560, 1440), (1920, 1080)):
+        saved = _with_screen(*screen)
+        try:
+            scene = QtWidgets.QGraphicsScene()
+            squid = _squid(scene)
+            for name in ('load_images', 'current_image', 'update_squid_image'):
+                setattr(squid, name, getattr(Squid, name).__get__(squid))
+            squid.load_images()
+            squid.is_sleeping, squid.current_frame = True, 0
+            squid.tint_color = QtGui.QColor(255, 105, 180)
+            game = SimpleNamespace(squid=squid, sleep_frame=0)
+            for frame in ('sleep2', 'sleep1'):
+                TamagotchiLogic._show_next_sleep_frame(game)
+                drawn = squid.squid_item.pixmap()
+                assert drawn.size() == squid.images[frame].size(), (screen, frame)
+                assert drawn.toImage() == squid.current_image().toImage()
+                assert drawn.toImage() != squid.images[frame].toImage()     # pink, as when awake
+        finally:
+            _restore(saved)
