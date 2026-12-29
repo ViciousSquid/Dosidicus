@@ -2,6 +2,8 @@
 # All achievement definitions for the Achievements Plugin
 # Separated from main.py for cleaner organization
 
+from __future__ import annotations
+
 from dataclasses import dataclass, asdict
 from typing import Dict
 from enum import Enum

@@ -15,6 +15,8 @@ sizes it always had; a smaller one - a Mac's point-sized screen, or a 1366x768
 laptop - gets everything shrunk to the same proportion of the screen.
 """
 
+from __future__ import annotations
+
 import re
 
 
