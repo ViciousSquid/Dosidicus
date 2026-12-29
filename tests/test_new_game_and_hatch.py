@@ -357,8 +357,8 @@ class NeglectTests(unittest.TestCase):
         stones = headstones()
         self.assertEqual(sorted(s.deceased for s in stones), sorted(before + [squid.name]))
         for stone in stones:
-            self.assertLessEqual(stone.pixmap().width(), squid.squid_width * 0.8)
-            self.assertLessEqual(stone.pixmap().height(), squid.squid_height * 0.8)
+            self.assertLessEqual(stone.pixmap().width(), squid.grown_width * 0.8)
+            self.assertLessEqual(stone.pixmap().height(), squid.grown_height * 0.8)
 
         # The player cannot delete one, through the real Delete action.
         for stone in stones:

@@ -30,7 +30,7 @@ def _squid(scene):
     squid = SimpleNamespace(squid_x=300, squid_y=200, squid_width=130, squid_height=75,
                             squid_item=body, HEAD_ICON_GAP=Squid.HEAD_ICON_GAP,
                             ng_icon=None, startled_icon=None, sick_icon_item=None,
-                            mental_state_manager=None)
+                            mental_state_manager=None, size_share=lambda: 1.0)
     for name in ('_head_icons', 'place_head_icon', 'set_in_tank', 'update_head_icon_positions',
                  'update_neurogenesis_icon_position', 'update_startled_icon_position',
                  'update_sick_icon_position'):

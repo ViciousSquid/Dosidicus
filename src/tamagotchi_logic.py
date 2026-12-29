@@ -397,6 +397,8 @@ class TamagotchiLogic:
 
     def update_squid_age(self):
         """Refresh the age projection from the persistent model clock."""
+        if hasattr(self.squid, 'grow'):
+            self.squid.grow()
         self._refresh_statistics_tab()
 
     def _refresh_statistics_tab(self):
@@ -3566,6 +3568,8 @@ class TamagotchiLogic:
                 squid_data.get('statistics', {}),
             )
             self.squid.statistics.load_statistics(statistics_data)
+            if hasattr(self.squid, 'fit_to_age'):
+                self.squid.fit_to_age()
             self._set_sickness_state(getattr(self.squid, 'is_sick', False))
             self._restore_lifecycle(game_state.get('lifecycle'))
 
@@ -3837,6 +3841,8 @@ class TamagotchiLogic:
             
             self.squid.load_state(squid_data)
             self.squid.statistics.load_statistics(save_data.get('statistics', {}))
+            if hasattr(self.squid, 'fit_to_age'):
+                self.squid.fit_to_age()
             self._set_sickness_state(getattr(self.squid, 'is_sick', False))
             self._restore_lifecycle(game_state.get('lifecycle'))
             

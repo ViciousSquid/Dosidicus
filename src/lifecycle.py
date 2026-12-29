@@ -101,9 +101,22 @@ DEFAULT_CONFIG = {
     # before it can breed. Age is half of it; the other half is having learned
     # from its own life (src/life_journey.is_mature).
     'maturity_seconds': 3600.0,
+    # How large a squid hatches, as a share of its full size. It grows evenly
+    # from there and is full size at maturity_seconds. 1 turns growing off.
+    'hatchling_size': 0.6,
 }
 
 _ID_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
+
+
+def size_at_age(age_seconds: float, config: Optional[Dict[str, Any]] = None) -> float:
+    """How large a squid is drawn at this age, as a share of its full size."""
+    config = config or DEFAULT_CONFIG
+    hatched = config.get('hatchling_size', DEFAULT_CONFIG['hatchling_size'])
+    maturity = config.get('maturity_seconds', DEFAULT_CONFIG['maturity_seconds'])
+    if age_seconds >= maturity:
+        return 1.0
+    return hatched + (1.0 - hatched) * max(0.0, age_seconds) / maturity
 
 
 def is_valid_mating_id(value: Any) -> bool:
