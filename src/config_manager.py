@@ -276,6 +276,7 @@ class ConfigManager:
         values['sickness_seconds'] = max(0.0, values['sickness_seconds'])
         values['maturity_seconds'] = max(0.0, values['maturity_seconds'])
         values['hatchling_size'] = max(0.2, min(1.0, values['hatchling_size']))
+        values['growing_seconds'] = max(0.0, values['growing_seconds'])
         return values
 
     def get_multiplayer_risk_notice_shown(self):

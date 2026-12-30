@@ -118,7 +118,7 @@ class TamagotchiLogic:
         self.squid_birth_time = time.time()
         self.age_update_timer = QtCore.QTimer()
         self.age_update_timer.timeout.connect(self.update_squid_age)
-        self.age_update_timer.start(60000)  # 1 minute
+        self.age_update_timer.start(5000)  # often enough to grow a pixel at a time
 
         # Decorations message system
         self.decorations_message_count = 0

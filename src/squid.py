@@ -670,12 +670,14 @@ class Squid:
         # Update squid dimensions to match scaled size
         self.squid_width = self.images["left1"].width()
         self.squid_height = self.images["left1"].height()
+        first_time = not hasattr(self, '_drawn_body_scale')
         self._drawn_body_scale = body_scale
         #: Its size once grown, whatever its age.
         self.grown_width = int(self.original_width * image_scale)
         self.grown_height = int(self.original_height * image_scale)
         
-        print(f"Squid scaled to {self.squid_width}x{self.squid_height} pixels")
+        if first_time:  # not at every pixel it grows
+            print(f"Squid scaled to {self.squid_width}x{self.squid_height} pixels")
 
     def size_share(self):
         """How much of its full size this squid has reached, by its age."""

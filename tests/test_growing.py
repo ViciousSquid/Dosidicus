@@ -1,4 +1,4 @@
-"""A squid hatches small and grows until it is old enough to be grown up.
+"""A squid hatches small and grows for its first six minutes.
 
 Its age gives its size (src/lifecycle.py size_at_age); the tank gives the
 scale (DisplayScaling.squid_scale). These run the real drawing code against a
@@ -27,7 +27,7 @@ from src.squid import Squid                                         # noqa: E402
 from src.squid_statistics import SquidStatistics                    # noqa: E402
 
 HATCHED = DEFAULT_CONFIG['hatchling_size']
-GROWN_UP = DEFAULT_CONFIG['maturity_seconds']
+GROWN_UP = DEFAULT_CONFIG['growing_seconds']
 
 
 @pytest.fixture(params=[(2880, 1920), (1920, 1080)], ids=['design screen', '1080p'])
@@ -66,7 +66,11 @@ def test_a_squid_grows_evenly_from_hatching_to_grown_up_and_no_further():
     assert size_at_age(GROWN_UP) == size_at_age(GROWN_UP * 100) == 1
     assert size_at_age(-5) == HATCHED                       # a clock set back
     assert size_at_age(0, dict(DEFAULT_CONFIG, hatchling_size=1.0)) == 1
-    assert size_at_age(0, dict(DEFAULT_CONFIG, maturity_seconds=0.0)) == 1
+    assert size_at_age(0, dict(DEFAULT_CONFIG, growing_seconds=0.0)) == 1
+
+
+def test_it_is_full_size_after_six_minutes():
+    assert size_at_age(6 * 60 - 1) < 1 == size_at_age(6 * 60)
 
 
 def test_a_hatchling_is_small_and_a_grown_squid_as_large_as_ever(screen):
@@ -84,15 +88,15 @@ def test_it_grows_where_it_is(screen):
     squid = _squid(0)
     middle, floor = squid.squid_x + squid.squid_width / 2, squid.squid_y + squid.squid_height
     sizes = [squid.squid_width]
-    for minute in range(1, 61):
-        _set_age(squid, minute * 60)
+    for seconds in range(5, 365, 5):        # as often as the game looks
+        _set_age(squid, seconds)
         squid.grow()
         sizes.append(squid.squid_width)
         assert squid.squid_x + squid.squid_width / 2 == pytest.approx(middle)
         assert squid.squid_y + squid.squid_height == pytest.approx(floor)
         assert squid.squid_item.pixmap().width() == squid.squid_width
     assert sizes == sorted(sizes) and sizes[-1] == _squid(GROWN_UP).squid_width
-    assert max(after - before for before, after in zip(sizes, sizes[1:])) <= 3
+    assert max(after - before for before, after in zip(sizes, sizes[1:])) <= 2
 
 
 def test_nothing_is_redrawn_until_it_has_grown():
@@ -131,3 +135,5 @@ def test_the_settings_file_cannot_make_it_vanish_or_outgrow_itself():
         manager.config = configparser.ConfigParser()
         manager.config.read_string(f"[Lifecycle]\nhatchling_size = {written}\n")
         assert manager.get_lifecycle_config()['hatchling_size'] == used
+    manager.config.read_string("[Lifecycle]\ngrowing_seconds = -5\n")
+    assert manager.get_lifecycle_config()['growing_seconds'] == 0
