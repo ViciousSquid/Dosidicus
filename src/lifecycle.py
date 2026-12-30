@@ -116,9 +116,10 @@ def size_at_age(age_seconds: float, config: Optional[Dict[str, Any]] = None) -> 
     config = config or DEFAULT_CONFIG
     hatched = config.get('hatchling_size', DEFAULT_CONFIG['hatchling_size'])
     growing = config.get('growing_seconds', DEFAULT_CONFIG['growing_seconds'])
+    age_seconds = max(0.0, age_seconds)     # below 0 when the clock is set back
     if age_seconds >= growing:
         return 1.0
-    return hatched + (1.0 - hatched) * max(0.0, age_seconds) / growing
+    return hatched + (1.0 - hatched) * age_seconds / growing
 
 
 def is_valid_mating_id(value: Any) -> bool:

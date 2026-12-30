@@ -66,7 +66,8 @@ def test_a_squid_grows_evenly_from_hatching_to_grown_up_and_no_further():
     assert size_at_age(GROWN_UP) == size_at_age(GROWN_UP * 100) == 1
     assert size_at_age(-5) == HATCHED                       # a clock set back
     assert size_at_age(0, dict(DEFAULT_CONFIG, hatchling_size=1.0)) == 1
-    assert size_at_age(0, dict(DEFAULT_CONFIG, growing_seconds=0.0)) == 1
+    at_once = dict(DEFAULT_CONFIG, growing_seconds=0.0)
+    assert size_at_age(0, at_once) == size_at_age(-5, at_once) == 1
 
 
 def test_it_is_full_size_after_six_minutes():
