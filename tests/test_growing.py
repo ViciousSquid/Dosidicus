@@ -41,7 +41,7 @@ def screen(request):
 def _squid(age_seconds=0.0, config=None):
     scene = QtWidgets.QGraphicsScene()
     squid = SimpleNamespace(
-        scene=scene, squid_item=scene.addPixmap(QtGui.QPixmap(1, 1)), squid_x=300, squid_y=200,
+        scene=scene, ui=SimpleNamespace(window_width=1344, window_height=936), squid_item=scene.addPixmap(QtGui.QPixmap(1, 1)), squid_x=300, squid_y=200,
         squid_direction='left', current_frame=0, is_sleeping=False, tint_color=None,
         tamagotchi_logic=SimpleNamespace(lifecycle_config=config or dict(DEFAULT_CONFIG)),
         update_head_icon_positions=lambda: None)
@@ -98,6 +98,35 @@ def test_it_grows_where_it_is(screen):
         assert squid.squid_item.pixmap().width() == squid.squid_width
     assert sizes == sorted(sizes) and sizes[-1] == _squid(GROWN_UP).squid_width
     assert max(after - before for before, after in zip(sizes, sizes[1:])) <= 2
+
+
+@pytest.mark.parametrize('edge', ['top', 'left', 'right', 'corner'])
+def test_it_does_not_grow_out_of_the_tank(screen, edge):
+    """The age timer goes on while the game is paused, and moving does not."""
+    squid = _squid(0)
+    right = squid.ui.window_width - 50
+    squid.squid_x = {'top': 300, 'right': right - squid.squid_width}.get(edge, 50)
+    squid.squid_y = 50 if edge in ('top', 'corner') else 400
+    for seconds in range(5, 365, 5):
+        _set_age(squid, seconds)
+        squid.grow()
+        assert 50 <= squid.squid_x <= right - squid.squid_width
+        assert squid.squid_y >= 50
+        assert (squid.squid_item.x(), squid.squid_item.y()) == (squid.squid_x, squid.squid_y)
+    assert squid.squid_width == _squid(GROWN_UP).squid_width
+
+
+def test_growing_does_not_pull_back_a_squid_on_its_way_out(screen):
+    squid = _squid(0)
+    squid.squid_x, squid.squid_y = 0, 400
+    _set_age(squid, GROWN_UP)
+    squid.grow()
+    assert squid.squid_x == 0
+    squid = _squid(0)
+    squid.squid_x = squid.ui.window_width - squid.squid_width
+    _set_age(squid, GROWN_UP)
+    squid.grow()
+    assert squid.squid_x + squid.squid_width == squid.ui.window_width
 
 
 def test_nothing_is_redrawn_until_it_has_grown():

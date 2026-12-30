@@ -697,11 +697,15 @@ class Squid:
         return True
 
     def grow(self):
-        """Grow where it is: its middle and its lower edge stay in place."""
-        width, height = self.squid_width, self.squid_height
+        """Grow where it is: its middle and its lower edge stay in place,
+        unless that would take it past the edge of the tank. It may grow while
+        the game is paused, with no next move to bring it back. One that is
+        past the edge already (venturing out) is not pulled in."""
+        x, y, width, height = self.squid_x, self.squid_y, self.squid_width, self.squid_height
         if self.fit_to_age():
-            self.squid_x += (width - self.squid_width) / 2
-            self.squid_y += height - self.squid_height
+            rightmost = max(self.ui.window_width - 50, x + width) - self.squid_width
+            self.squid_x = max(min(50, x), min(rightmost, x + (width - self.squid_width) / 2))
+            self.squid_y = max(min(50, y), y + height - self.squid_height)
             self.squid_item.setPos(self.squid_x, self.squid_y)
             self.update_head_icon_positions()
 

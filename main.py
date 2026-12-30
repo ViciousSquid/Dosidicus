@@ -522,6 +522,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.tamagotchi_logic = TamagotchiLogic(self.user_interface, self.squid, self.brain_window)
 
             self.squid.tamagotchi_logic = self.tamagotchi_logic
+            self.squid.fit_to_age()          # by the settings, which it had no way to read before
             self.user_interface.tamagotchi_logic = self.tamagotchi_logic
             self.brain_window.tamagotchi_logic = self.tamagotchi_logic
             if hasattr(self.brain_window, 'set_tamagotchi_logic'):
@@ -905,6 +906,7 @@ class MainWindow(QtWidgets.QMainWindow):
         
         # Update references
         self.squid.tamagotchi_logic = self.tamagotchi_logic
+        self.squid.fit_to_age()          # by the settings, which it had no way to read before
         self.user_interface.tamagotchi_logic = self.tamagotchi_logic
         self.brain_window.tamagotchi_logic = self.tamagotchi_logic
         if hasattr(self.brain_window, 'set_tamagotchi_logic'):

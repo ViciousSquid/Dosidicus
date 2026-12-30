@@ -316,6 +316,7 @@ def test_on_desktop_the_squid_is_in_front_of_a_headstone_and_can_push_it():
 
 def test_a_sleeping_squid_keeps_its_size_and_its_colour_on_every_screen():
     from src.tamagotchi_logic import TamagotchiLogic
+    from src.tint import tinted
     for screen in ((2880, 1920), (2560, 1440), (1920, 1080)):
         saved = _with_screen(*screen)
         try:
@@ -330,8 +331,9 @@ def test_a_sleeping_squid_keeps_its_size_and_its_colour_on_every_screen():
             for frame in ('sleep2', 'sleep1'):
                 TamagotchiLogic._show_next_sleep_frame(game)
                 drawn = squid.squid_item.pixmap()
-                assert drawn.size() == squid.images[frame].size(), (screen, frame)
-                assert drawn.toImage() == squid.current_image().toImage()
-                assert drawn.toImage() != squid.images[frame].toImage()     # pink, as when awake
+                assert drawn.width() == squid.squid_width, (screen, frame)  # as when awake
+                pink = tinted(squid.images[frame], squid.tint_color)
+                assert drawn.toImage() == pink.toImage(), (screen, frame)
+                assert drawn.toImage() != squid.images[frame].toImage()
         finally:
             _restore(saved)
