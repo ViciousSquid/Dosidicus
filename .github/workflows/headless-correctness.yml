@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install test dependencies
-        run: python -m pip install numpy pytest PyQt5 Pillow platformdirs
+        run: python -m pip install numpy pytest "PyQt5<5.15.12" Pillow platformdirs
       - name: Verify headless training and causal correctness
         env:
           QT_QPA_PLATFORM: offscreen
