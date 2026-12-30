@@ -106,7 +106,7 @@ pip install --upgrade pip --quiet
 if [[ -f "requirements.txt" ]]; then
     pip install -r requirements.txt --quiet
 else
-    pip install --quiet "PyQt5>=5.15" "numpy>=1.21"
+    pip install --quiet "PyQt5>=5.15,<5.15.12" "numpy>=1.21"
 fi
 
 # Optional but recommended for PyQt5

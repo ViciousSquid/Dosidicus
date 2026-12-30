@@ -241,6 +241,21 @@ class NewGameTests(unittest.TestCase):
         # A starter egg, so its own message.
         self.assertEqual(recorder.messages, ["Squid is hatching!"])
 
+    def test_2b_with_growing_off_a_new_squid_is_full_size_from_the_start(self):
+        """The squid is made before the game that holds its settings."""
+        from src.config_manager import ConfigManager
+        for off in ({'hatchling_size': 1.0}, {'growing_seconds': 0.0}):
+            settings = dict(WINDOW.tamagotchi_logic.config_manager.get_lifecycle_config(), **off)
+            with self.subTest(off), mock.patch.object(
+                    ConfigManager, 'get_lifecycle_config', lambda _self: dict(settings)):
+                WINDOW.start_new_game()
+                squid = WINDOW.squid
+                self.assertAlmostEqual(squid.squid_width, squid.grown_width, delta=1)
+                self.assertEqual(squid.squid_item.pixmap().width(), squid.current_image().width())
+                self.assertEqual((squid.squid_x, squid.squid_y), (squid.center_x, squid.center_y))
+                squid.grow()
+                self.assertEqual((squid.squid_x, squid.squid_y), (squid.center_x, squid.center_y))
+
 
 class HatchTests(unittest.TestCase):
 
@@ -357,8 +372,8 @@ class NeglectTests(unittest.TestCase):
         stones = headstones()
         self.assertEqual(sorted(s.deceased for s in stones), sorted(before + [squid.name]))
         for stone in stones:
-            self.assertLessEqual(stone.pixmap().width(), squid.squid_width * 0.8)
-            self.assertLessEqual(stone.pixmap().height(), squid.squid_height * 0.8)
+            self.assertLessEqual(stone.pixmap().width(), squid.grown_width * 0.8)
+            self.assertLessEqual(stone.pixmap().height(), squid.grown_height * 0.8)
 
         # The player cannot delete one, through the real Delete action.
         for stone in stones:

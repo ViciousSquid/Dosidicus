@@ -861,6 +861,20 @@ class BehaviourArbitrationTests(NeuralPipelineTestCase):
         self.assertLess(distance(), start - 20)
         self.assertTrue(SQUID.pursuing_food)
 
+    def test_the_squid_stops_at_its_food_at_every_speed(self):
+        """A stroke longer than the way left carried it past, then back again."""
+        self.addCleanup(setattr, SQUID, 'animation_speed', SQUID.animation_speed)
+        for speed in (1, 2, 3):
+            for dx, dy in ((45.0, 20.0), (-130.0, 60.0), (400.0, -100.0)):
+                with self.subTest(speed=speed, dx=dx, dy=dy):
+                    SQUID.neural_drive = None
+                    SQUID.animation_speed = speed
+                    SQUID.squid_x, SQUID.squid_y = 500.0, 300.0
+                    _, distance = self._place_food(dx, dy)
+                    for _ in range(9):
+                        SQUID.move_squid()
+                    self.assertLess(distance(), 2)
+
     def test_food_reflex_interrupts_deliberation(self):
         LOGIC.run_decision_engine()
         self.assertEqual(SQUID.get_neural_drive()["priority"], SQUID.DRIVE_DECISION)

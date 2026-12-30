@@ -68,7 +68,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install GUI-specific Python dependencies
-RUN python -m pip install --no-cache-dir PyQt5>=5.15
+RUN python -m pip install --no-cache-dir "PyQt5>=5.15,<5.15.12"
 
 # Copy the entire project for the GUI
 COPY . .

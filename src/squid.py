@@ -609,6 +609,8 @@ class Squid:
         # 70% on a 1080p screen, measured in real pixels; in points on a
         # Retina Mac (DisplayScaling.squid_scale).
         image_scale = DisplayScaling.squid_scale()
+        # The body is smaller until it is grown. The icons above it are not.
+        body_scale = DisplayScaling.squid_scale(self.size_share())
         
         # Load original images from cache
         original_images = {
@@ -630,8 +632,8 @@ class Squid:
         self.images = {}
         for name, pixmap in original_images.items():
             # Calculate scaled size
-            scaled_width = int(pixmap.width() * image_scale)
-            scaled_height = int(pixmap.height() * image_scale)
+            scaled_width = int(pixmap.width() * body_scale)
+            scaled_height = int(pixmap.height() * body_scale)
             
             # Create scaled pixmap
             self.images[name] = pixmap.scaled(
@@ -668,8 +670,44 @@ class Squid:
         # Update squid dimensions to match scaled size
         self.squid_width = self.images["left1"].width()
         self.squid_height = self.images["left1"].height()
+        first_time = not hasattr(self, '_drawn_body_scale')
+        self._drawn_body_scale = body_scale
+        #: Its size once grown, whatever its age.
+        self.grown_width = int(self.original_width * image_scale)
+        self.grown_height = int(self.original_height * image_scale)
         
-        print(f"Squid scaled to {self.squid_width}x{self.squid_height} pixels")
+        if first_time:  # not at every pixel it grows
+            print(f"Squid scaled to {self.squid_width}x{self.squid_height} pixels")
+
+    def size_share(self):
+        """How much of its full size this squid has reached, by its age."""
+        from .lifecycle import size_at_age
+        return size_at_age(self.statistics.get_total_age_seconds(),
+                           getattr(self.tamagotchi_logic, 'lifecycle_config', None))
+
+    def fit_to_age(self):
+        """Draw the squid at the size its age gives it. False when that is
+        the size it has: under a pixel's difference, nothing is redrawn."""
+        from .display_scaling import DisplayScaling
+        body_scale = DisplayScaling.squid_scale(self.size_share())
+        if int(self.original_width * body_scale) == int(self.original_width * self._drawn_body_scale):
+            return False
+        self.load_images()
+        self.update_squid_image()
+        return True
+
+    def grow(self):
+        """Grow where it is: its middle and its lower edge stay in place,
+        unless that would take it past the edge of the tank. It may grow while
+        the game is paused, with no next move to bring it back. One that is
+        past the edge already (venturing out) is not pulled in."""
+        x, y, width, height = self.squid_x, self.squid_y, self.squid_width, self.squid_height
+        if self.fit_to_age():
+            rightmost = max(self.ui.window_width - 50, x + width) - self.squid_width
+            self.squid_x = max(min(50, x), min(rightmost, x + (width - self.squid_width) / 2))
+            self.squid_y = max(min(50, y), y + height - self.squid_height)
+            self.squid_item.setPos(self.squid_x, self.squid_y)
+            self.update_head_icon_positions()
 
     def show_startled_icon(self):
         """Show the startled icon above the squid's head"""
@@ -1931,17 +1969,23 @@ class Squid:
         # current_speed used to be written in five places and read in none;
         # movement always used base_squid_speed, so "flee at double speed" and
         # the startle speed boost were both invisible. It is now a real factor.
-        h_speed = self.base_squid_speed * self.speed_multiplier()
-        v_speed = self.base_vertical_speed * self.speed_multiplier()
+        h_speed = self.base_squid_speed * self.speed_multiplier() * self.animation_speed
+        v_speed = self.base_vertical_speed * self.speed_multiplier() * self.animation_speed
+
+        if visible_food:
+            # No further than the food. A full stroke at 2x speed is longer
+            # than the squid, which could swim past its meal and back for good.
+            h_speed = min(h_speed, abs(closest_food[0] - (self.squid_x + self.squid_width // 2)))
+            v_speed = min(v_speed, abs(closest_food[1] - (self.squid_y + self.squid_height // 2)))
 
         if self.squid_direction == "left":
-            squid_x_new -= h_speed * self.animation_speed
+            squid_x_new -= h_speed
         elif self.squid_direction == "right":
-            squid_x_new += h_speed * self.animation_speed
+            squid_x_new += h_speed
         elif self.squid_direction == "up":
-            squid_y_new -= v_speed * self.animation_speed
+            squid_y_new -= v_speed
         elif self.squid_direction == "down":
-            squid_y_new += v_speed * self.animation_speed
+            squid_y_new += v_speed
 
         # The tank's edges stop the squid - unless, with multiplayer on, its own
         # network is taking it out (src/venturing.py): then it may reach the
