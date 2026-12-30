@@ -175,9 +175,11 @@ class ResizablePixmapItem(QtWidgets.QGraphicsPixmapItem):
     HEADSTONE_SHARE = 0.8
 
     def limit_headstone(self, squid) -> None:
-        """Keep a headstone within 80% of the squid's (DPI-scaled) size."""
-        width = float(getattr(squid, 'squid_width', 0) or 0) * self.HEADSTONE_SHARE
-        height = float(getattr(squid, 'squid_height', 0) or 0) * self.HEADSTONE_SHARE
+        """Keep a headstone within 80% of the (DPI-scaled) size of a grown
+        squid, so that a young squid does not shrink the stones around it."""
+        width = getattr(squid, 'grown_width', getattr(squid, 'squid_width', 0))
+        height = getattr(squid, 'grown_height', getattr(squid, 'squid_height', 0))
+        width, height = (float(side or 0) * self.HEADSTONE_SHARE for side in (width, height))
         if not self.is_headstone or width < 1 or height < 1:
             return
         self.max_size = (int(width), int(height))

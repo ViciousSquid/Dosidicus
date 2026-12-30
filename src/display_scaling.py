@@ -96,9 +96,10 @@ class DisplayScaling:
                              QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
 
     @classmethod
-    def squid_scale(cls):
-        """How a squid's images are scaled: with the tank."""
-        return cls.tank_scale()
+    def squid_scale(cls, share=1.0):
+        """How a squid's images are scaled: with the tank, and with how much of
+        its full size it has grown to (1 for a grown squid)."""
+        return cls.tank_scale() * share
     
     @classmethod
     def scale(cls, value):
