@@ -48,6 +48,7 @@ from .brain_screen import BrainScreen
 from .stats import StatsPanel
 from .decorations import DecorationLayer, open_decoration_palette
 from .menu import open_menu
+from .message_line import MessageLine
 from .tutorial import prompt_tutorial
 
 TANK_SIZE = (900, 500)
@@ -114,9 +115,7 @@ class DosidicusApp(App):
         root.add_widget(self.viewport)
 
         # transient banner (neurogenesis etc.)
-        self.banner = Label(text="", markup=True, size_hint_y=None, height=0,
-                            halign="center", valign="middle", font_size=sp(15),
-                            color=(1, 0.85, 0.1, 1))
+        self.banner = MessageLine()
         root.add_widget(self.banner)
 
         # --- Stats ---
@@ -393,7 +392,6 @@ class DosidicusApp(App):
 
     def _flash(self, msg, seconds=2.5):
         self.banner.text = msg
-        self.banner.height = 24
         self._banner_until = time.time() + seconds
 
     # ------------------------------------------------------------- main loop
@@ -458,9 +456,8 @@ class DosidicusApp(App):
         self.stats.redraw()
         self.header.text = self._header_text()
 
-        if time.time() > self._banner_until and self.banner.height:
+        if time.time() > self._banner_until and self.banner.text:
             self.banner.text = ""
-            self.banner.height = 0
 
         # Show queued achievement unlocks one at a time when the banner is free.
         if self._ach_queue and time.time() > self._banner_until:

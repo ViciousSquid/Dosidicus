@@ -112,15 +112,20 @@ class _Card(BoxLayout):
 
         self.add_widget(_Medal((r, g, b), unlocked, ach.tier))
 
+        # The card grows to hold all of a long description.
         info = BoxLayout(orientation="vertical", spacing=dp(2))
+        info.bind(minimum_height=lambda _, h: setattr(
+            self, "height", max(dp(78), h + dp(12))))
         name = Label(text=f"[b]{ach.name}[/b]", markup=True, halign="left",
                      valign="middle", size_hint_y=None, height=dp(22), font_size=sp(15),
                      color=(1, 1, 1, 1) if unlocked else (0.72, 0.74, 0.8, 1))
         name.bind(size=lambda *_: setattr(name, "text_size", name.size))
         info.add_widget(name)
         desc = Label(text=ach.description, halign="left", valign="top", font_size=sp(12),
+                     size_hint_y=None,
                      color=(0.82, 0.85, 0.9, 1) if unlocked else (0.6, 0.62, 0.68, 1))
-        desc.bind(size=lambda *_: setattr(desc, "text_size", desc.size))
+        desc.bind(width=lambda *_: setattr(desc, "text_size", (desc.width, None)),
+                  texture_size=lambda *_: setattr(desc, "height", desc.texture_size[1]))
         info.add_widget(desc)
         if ach.target_count > 1 and not unlocked:
             bar = ProgressBar(max=ach.target_count, value=item["progress"],
@@ -131,6 +136,7 @@ class _Card(BoxLayout):
                          color=(0.7, 0.72, 0.78, 1))
             prog.bind(size=lambda *_: setattr(prog, "text_size", prog.size))
             info.add_widget(prog)
+        info.add_widget(Widget())      # spare height goes below the text
         self.add_widget(info)
 
         pts = Label(text=f"[b][color={tier_hex}]+{ach.points}[/color][/b]\n"
@@ -162,23 +168,25 @@ class _Medal(Widget):
     def _draw(self, *a):
         self.canvas.clear()
         r, g, b = self._rgb
-        cx, cy = self.center_x, self.center_y
+        # Not center_x/center_y: those can still be the old ones in here.
+        cx, cy = self.x + self.width / 2, self.y + self.height / 2
         rad = dp(20)
+        if not self._unlocked:
+            r, g, b = 0.295, 0.3, 0.34
+        # Solid colours only: Kivy draws a see-through Line with a stencil of
+        # its own, which let the medals show outside the scrolling list.
         with self.canvas:
-            if self._unlocked:
-                Color(r, g, b, 1)
-            else:
-                Color(0.5, 0.5, 0.55, 0.5)
+            Color(r, g, b, 1)
             Ellipse(pos=(cx - rad, cy - rad), size=(rad * 2, rad * 2))
-            Color(0, 0, 0, 0.28)
+            Color(r * 0.72, g * 0.72, b * 0.72, 1)
             Line(circle=(cx, cy, rad), width=dp(1.5))
             if self._unlocked:
-                Color(1, 1, 1, 0.95)
+                Color(1, 1, 1, 1)
                 Line(points=self._star(cx, cy, rad * 0.62, rad * 0.26), width=dp(1.4),
                      close=True)
             else:
                 # small padlock: shackle arc + body
-                Color(0.85, 0.86, 0.9, 0.9)
+                Color(0.8, 0.81, 0.85, 1)
                 Line(circle=(cx, cy + dp(3), dp(5), 180, 360), width=dp(1.4))
                 Line(rectangle=(cx - dp(6), cy - dp(8), dp(12), dp(10)), width=dp(1.4))
 
