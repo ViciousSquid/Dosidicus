@@ -338,6 +338,7 @@ def test_a_dead_parents_egg_grows_into_the_one_that_hatches():
     sim.squid.health = 0.
     sim.update(.1)
     assert sim.squid.lifecycle.is_dead and sim.egg_growth() == 0.
+    assert sim.decorations_seen() == 1.
     growth = []
     while not sim.hatching:
         growth.append(sim.egg_growth())
@@ -345,6 +346,10 @@ def test_a_dead_parents_egg_grows_into_the_one_that_hatches():
     # A step a second, and nothing in between.
     assert growth == sorted(growth) and sorted(set(growth)) == [0., .2, .4, .6, .8, 1.]
     assert sim.egg_growth() == 0.
+    # Nothing is drawn over it on the way, nor while it hatches.
+    assert sim.decorations_seen() == 0.
+    run(sim, 20)
+    assert not sim.hatching and sim.decorations_seen() == 1.
 
 
 def test_sleep_mends_a_wounded_squid_but_never_fully():

@@ -1415,13 +1415,18 @@ class TamagotchiLogic:
         fade_out_animation.setEndValue(0.0)
         fade_out_animation.setEasingCurve(QtCore.QEasingCurve.InQuad)
 
+        # Every cloud still in the water, for clear_ink()
+        fading = (ink_cloud_item, fade_out_animation)
+        self._ink_fading = getattr(self, '_ink_fading', [])
+        self._ink_fading.append(fading)
+        fade_out_animation.finished.connect(
+            lambda: fading in self._ink_fading and self._ink_fading.remove(fading))
+
         # Connect the finished signal to remove the item
         fade_out_animation.finished.connect(lambda: self.remove_ink_cloud(ink_cloud_item))
 
         # Start the animation and deduct points
         fade_out_animation.start()
-        self._ink_fading = [each for each in getattr(self, '_ink_fading', [])[-9:]
-                            ] + [(ink_cloud_item, fade_out_animation)]
         if record:
             self.statistics_window.award(-250)
             self.record_statistic_event('ink_clouds_created')
@@ -3296,8 +3301,11 @@ class TamagotchiLogic:
 
     def _grow_egg(self):
         """The egg grows and moves from where it was laid to where the egg of
-        a new game is, a step a second, while the tank goes white around
-        it: it ends as the very picture the hatching starts from, which takes over unseen."""
+        a new game is, a step a second, while the tank goes white around it:
+        it ends as the very picture the hatching starts from, which takes
+        over unseen."""
+        if not self.squid.lifecycle.is_dead:
+            return                          # another save was loaded meanwhile
         item = getattr(self, 'egg_item', None)
         view = getattr(self.user_interface, 'view', None)
         if item is None or view is None or getattr(self, '_egg_growing', None) is not None:

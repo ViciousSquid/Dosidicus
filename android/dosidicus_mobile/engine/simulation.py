@@ -1256,6 +1256,11 @@ class Simulation:
         lifecycle = self.squid.lifecycle
         return egg_growth(self._death_t) if lifecycle.is_dead and lifecycle.egg else 0.0
 
+    def decorations_seen(self):
+        """How much of the decorations shows, 0 to 1. They are drawn over the
+        tank, and an egg growing or hatching has it to itself."""
+        return 0.0 if self.hatching else 1.0 - self.egg_growth()
+
     def continue_after_death(self):
         """What follows a death: the parent's egg hatches, or - with no egg -
         a new squid hatches from a fresh one. The headstone stays either way."""

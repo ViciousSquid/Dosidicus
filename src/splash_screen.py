@@ -47,30 +47,35 @@ class EggGrowing(QtWidgets.QWidget):
     Laid over the whole window, menus and all, as the hatching is. The egg
     goes from where it was laid to the hatching egg's size and place in whole
     steps, one a second and nothing in between - the game is retro, and moves
-    like that - while everything else goes white, so the last thing it paints is exactly the
-    first picture of the hatching.
+    like that - while everything else goes white, so the last thing it paints
+    is exactly the first picture of the hatching.
     """
     def __init__(self, window, frame, laid):
         super().__init__(window)
         self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
         self.frame, self.egg, self.laid = frame, egg_alone(frame), QtCore.QRectF(laid)
         self.share = 0.0
-        self.seconds = 0.0
         self.setGeometry(window.rect())
         window.installEventFilter(self)
         self.growing = QtCore.QTimer(self)
         self.growing.setTimerType(QtCore.Qt.PreciseTimer)
         self.growing.setInterval(int(EGG_STEP_SECONDS * 1000))
         self.growing.timeout.connect(self.step)
+        self.clock = QtCore.QElapsedTimer()
+        self.clock.start()
         self.step()
         self.show()
         self.raise_()
         self.growing.start()
 
     def step(self):
-        """One step larger and nearer. The last one stops it."""
-        self.seconds += EGG_STEP_SECONDS
-        self.share = egg_growth(self.seconds)
+        """One step larger and nearer, or as many as are due: a busy computer
+        can miss some, and the egg has to be there when the hatching starts."""
+        # It starts one step after the death. A timer may ring a little early.
+        self.grow_to(EGG_STEP_SECONDS + self.clock.elapsed() / 1000 + 0.05)
+
+    def grow_to(self, seconds_since_death):
+        self.share = egg_growth(seconds_since_death)
         if self.share >= 1.0:
             self.growing.stop()
         self.update()

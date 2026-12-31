@@ -31,7 +31,7 @@ class TranslationTests(unittest.TestCase):
 
     def test_a_squid_is_a_kalmar_in_german(self):
         self.assertEqual([key for key, text in texts('de').items()
-                          if 'Tintenfisch' in str(text)], [])
+                          if 'tintenfisch' in str(text).lower()], [])
 
 
 if __name__ == '__main__':

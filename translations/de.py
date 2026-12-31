@@ -328,7 +328,7 @@ translations = {
     "calm": "Ruhig",
 
     # ===== SPLASH SCREEN =====
-    "squid_hatched": "EIN TINTENFISCH IST GESCHLÜPFT!",
+    "squid_hatched": "EIN KALMAR IST GESCHLÜPFT!",
     "look_after": "DU MUSST DICH UM IHN KÜMMERN..",
 
     # ===== BRAIN TOOL TABS =====

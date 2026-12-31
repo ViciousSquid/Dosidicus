@@ -417,7 +417,11 @@ class EggGrowingTests(unittest.TestCase):
             item.mapRectToScene(QtCore.QRectF(egg_box(item.pixmap()))))
         laid.translate(QtCore.QPointF(view.viewport().mapTo(WINDOW, QtCore.QPoint(0, 0))))
 
-        logic._grow_egg()
+        logic._grow_egg()                   # its parent lives: another save's timer
+        self.assertIsNone(getattr(logic, '_egg_growing', None))
+        self.assertTrue(item.isVisible())
+        with mock.patch.object(type(logic.squid.lifecycle), 'is_dead', True):
+            logic._grow_egg()
         growing = logic._egg_growing
         self.addCleanup(logic._remove_egg_item)
         growing.growing.stop()
@@ -435,7 +439,7 @@ class EggGrowingTests(unittest.TestCase):
             middle = laid.center() + (there.center() - laid.center()) * share
             self.assertLess((rect.center() - middle).manhattanLength(), 1)
             if step < EGG_STEPS:
-                growing.step()
+                growing.grow_to(step + 1)
         self.assertEqual(growing.egg_rect(), there)
         # And it ends as the first picture of the hatching, pixel for pixel.
         def pixels(widget):
@@ -468,6 +472,16 @@ class EggStepTests(unittest.TestCase):
             QtTest.QTest.qWait(20)
         self.assertEqual(len(seen), 3)          # at 0, 1 and 2 seconds
 
+    def test_4a_a_busy_computer_does_not_make_the_egg_late(self):
+        from PyQt5 import QtCore, QtTest
+        from src.splash_screen import EggGrowing, SplashScreen
+        growing = EggGrowing(WINDOW, SplashScreen.load_frame(1), QtCore.QRectF(20, 200, 20, 26))
+        self.addCleanup(growing.end)
+        self.assertAlmostEqual(growing.share, .2)
+        QtCore.QThread.msleep(2300)
+        QtTest.QTest.qWait(50)
+        self.assertAlmostEqual(growing.share, .6)
+
 
 class NoInkBesideAnEggTests(unittest.TestCase):
 
@@ -487,10 +501,14 @@ class NoInkBesideAnEggTests(unittest.TestCase):
         self.assertFalse(logic.egg_on_screen())
         self.assertTrue(logic.create_ink_cloud())               # hatched: it can
         self.assertEqual(len(self.clouds()), 1)
+        for _ in range(14):                                     # a great deal of it
+            logic.create_ink_cloud()
+        self.assertEqual(len(self.clouds()), 15)
 
         self.assertTrue(logic.record_reproduction("ink-mate", VISITOR_UUID, "Mate"))
         QtTest.QTest.qWait(900)
         self.assertEqual(self.clouds(), [])                     # and what was there went
+        self.assertEqual(logic._ink_fading, [])
         inked = squid.statistics.ink_clouds_created
         logic.initial_startle_allowed = True
         with mock.patch("random.random", return_value=0.0):
