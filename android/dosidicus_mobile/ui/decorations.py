@@ -97,6 +97,9 @@ class _DecoScatter(Scatter):
             img.opacity = 0
 
     def on_touch_down(self, touch):
+        # Out of sight behind an egg, it is not there to touch or remove.
+        if self.layer.opacity <= 0 and self.deco.get("category") != "headstone":
+            return False
         if self.collide_point(*touch.pos) and self.deco.get("category") == "headstone":
             # A headstone is never deleted; a tap reads its epitaph.
             if callable(self.layer.on_headstone):

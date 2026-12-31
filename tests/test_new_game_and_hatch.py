@@ -601,6 +601,19 @@ class CleaningTests(unittest.TestCase):
                 self.clean()
                 self.assertEqual(self.poops(), [])
 
+    def test_4a_somebodys_own_picture_of_a_poop_stays(self):
+        from src.ui import ResizablePixmapItem
+        picture = QtGui.QPixmap(40, 40)
+        picture.fill(QtGui.QColor('red'))
+        self.ui.scene.addItem(ResizablePixmapItem(picture, 'my_poop.png'))
+        self.ui.load_decorations_data(self.ui.get_decorations_data())
+        self.assertEqual(self.logic.poop_items, [])
+        self.clean()
+        kept, = [item for item in self.ui.scene.items()
+                 if getattr(item, 'filename', None) == 'my_poop.png']
+        self.assertEqual(kept.pixmap().toImage().pixelColor(5, 5), QtGui.QColor('red'))
+        self.ui.scene.removeItem(kept)
+
     def test_4a_a_saved_game_loaded_from_its_file_can_be_cleaned(self):
         from src.ui import ResizablePixmapItem
         plant = next(os.path.join("images/decoration", name)

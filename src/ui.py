@@ -2131,7 +2131,7 @@ class Ui:
                         'scale': scale,
                         'filename': filename
                     }
-                    if item.category == 'poop':
+                    if item.category == 'poop' and filename is None:
                         decoration_dict['category'] = 'poop'
                     if item.is_headstone:
                         decoration_dict['deceased'] = item.deceased
@@ -2170,11 +2170,12 @@ class Ui:
                 )
                 filename = decoration_dict.get('filename', 'unknown')
                 # A poop is saved with the decorations, but is not one: loaded
-                # as one it could never be cleaned. Saves made before 3.5.1 do
-                # not say which it is, but it has no file name and is square.
-                if logic is not None and (
+                # as one it could never be cleaned. Unlike a picture somebody
+                # put there it has no file name. Saves made before 3.5.1 do
+                # not say which it is, but it is square.
+                if logic is not None and filename is None and (
                         decoration_dict.get('category') == 'poop'
-                        or filename is None and pixmap.width() == pixmap.height()):
+                        or pixmap.width() == pixmap.height()):
                     logic.restore_poop(QtCore.QPointF(*decoration_dict['pos']))
                     continue
                 item = ResizablePixmapItem(pixmap, filename)
