@@ -13,12 +13,16 @@ def test_version_is_consistent_across_desktop_and_android(tmp_path, monkeypatch)
     (tmp_path/'version').write_text('dosidicus: old\nbrain_tool: keep\n')
     (tmp_path/'android/buildozer.spec').write_text('version = old\nandroid.numeric_version = 1\n')
     (tmp_path/'android/dosidicus_mobile/__init__.py').write_text('__version__ = "old-mobile"\n')
+    (tmp_path/'extras/vendor').mkdir(parents=True)
+    (tmp_path/'extras/vendor/dosidicus_data.js').write_text(' "death_causes": [],\n "game_version": "old",\n "max": 1\n')
     monkeypatch.setenv('GITHUB_SHA', 'abc123')
     set_version(tmp_path, '3.2.7-canary.1')
     assert (tmp_path/'version').read_text() == 'dosidicus: 3.2.7-canary.1\nbrain_tool: keep\n'
     assert 'version = 3.2.7-canary.1\n' in (tmp_path/'android/buildozer.spec').read_text()
     assert 'android.numeric_version = 30207\n' in (tmp_path/'android/buildozer.spec').read_text()
     assert '3.2.7-canary.1-mobile' in (tmp_path/'android/dosidicus_mobile/__init__.py').read_text()
+    assert (tmp_path/'extras/vendor/dosidicus_data.js').read_text() == (
+        ' "death_causes": [],\n "game_version": "3.2.7-canary.1",\n "max": 1\n')
     assert json.loads((tmp_path/'release-info.json').read_text())['commit'] == 'abc123'
 
 
@@ -59,12 +63,15 @@ def test_release_requires_all_architectures_and_checksums_every_asset(tmp_path):
         (source/name).write_bytes(name.encode())
     collect_artifacts(source, target, '3.2.7')
     manifest = json.loads((target/'release-info.json').read_text())
-    assert len(manifest['artifacts']) == 11
-    assert (target/'Dosidicus-3.2.7-macos-arm64.dmg').is_file()
-    assert (target/'Dosidicus-3.2.7-macos-x64.dmg').is_file()
-    assert (target/'Dosidicus-3.2.7-macos-universal.dmg').is_file()
+    # All eleven builds are required; one download for each system is offered.
+    assert manifest['artifacts'] == [
+        'Dosidicus-3.2.7-android-arm64.apk', 'Dosidicus-3.2.7-linux-x64.tar.gz',
+        'Dosidicus-3.2.7-macos-universal.dmg', 'Dosidicus-3.2.7-windows-arm64.zip',
+        'Dosidicus-3.2.7-windows.zip']
+    assert {p.name for p in target.iterdir()} == {
+        *manifest['artifacts'], 'release-info.json', 'SHA256SUMS'}
     hashes = (target/'SHA256SUMS').read_text().splitlines()
-    assert len(hashes) == 12
+    assert len(hashes) == 6
     for row in hashes:
         digest, name = row.split('  ')
         assert hashlib.sha256((target/name).read_bytes()).hexdigest() == digest
@@ -89,6 +96,59 @@ def test_unsigned_android_output_cannot_satisfy_a_release(tmp_path):
     with pytest.raises(ValueError, match='release.apk'):
         collect_artifacts(source, tmp_path/'release', '3.2.7')
 
+
+
+# ---- the text of a release ----------------------------------------------------
+def test_release_notes_give_the_changes_and_the_checksum_of_every_download(tmp_path):
+    from tools.release_support import PUBLISHED, changelog_section, release_notes
+    changelog = '# Changelog\n\n## 3.2.70\n\n- Later\n\n## 3.2.7\n\n- **New**\n   - Part\n\n### More\n\n## 3.2.6\n\n- Old\n'
+    changes = changelog_section(changelog, '3.2.7')
+    assert changes == '- **New**\n   - Part\n\n### More'
+    assert changelog_section(changelog, '3.2.6') == '- Old'
+    assert changelog_section(changelog, '3.2') == ''
+    for suffix in PUBLISHED:
+        (tmp_path/f'Dosidicus-3.2.7-{suffix}').write_bytes(suffix.encode())
+    lines = release_notes(tmp_path, '3.2.7', changes).splitlines()
+    assert lines[0].startswith('### 3.2.7 ([changelog](https://')
+    assert lines[2] == '- **New**'
+    table = lines[lines.index('| File | SHA-256 |') + 2:]
+    assert table == [f"| `Dosidicus-3.2.7-{s}` | `{hashlib.sha256(s.encode()).hexdigest()}` |"
+                     for s in PUBLISHED]
+    (tmp_path/'Dosidicus-3.2.7-android-arm64.apk').unlink()
+    with pytest.raises(FileNotFoundError):
+        release_notes(tmp_path, '3.2.7', changes)
+
+
+def test_the_release_workflow_takes_its_version_from_the_version_file(tmp_path):
+    from tools.release_support import plan_release
+    root = _root(tmp_path, '3.5.1')
+    signed = {'HAS_KEYSTORE': 'true'}
+    assert plan_release(signed, root) == {'version': '3.5.1', 'tag': 'v3.5.1', 'prerelease': 'false'}
+    assert plan_release(dict(signed, REQUESTED_TAG='v3.6.0-canary.1'), root) == {
+        'version': '3.6.0-canary.1', 'tag': 'v3.6.0-canary.1', 'prerelease': 'true'}
+    assert plan_release(dict(signed, REQUESTED_PRERELEASE='true'), root)['prerelease'] == 'true'
+    with pytest.raises(ValueError, match='start with v'):
+        plan_release(dict(signed, REQUESTED_TAG='3.6.0'), root)
+    with pytest.raises(ValueError, match='already released'):
+        plan_release(signed, root, lambda tag: tag == 'v3.5.1')
+    with pytest.raises(ValueError, match='ANDROID_KEYSTORE_BASE64'):
+        plan_release({}, root)
+
+
+def test_the_release_workflow_waits_for_every_platform():
+    yaml = pytest.importorskip('yaml')
+    root = Path(__file__).resolve().parents[1] / '.github' / 'workflows'
+    jobs = yaml.safe_load((root / 'release.yml').read_text())['jobs']
+    assert set(jobs['publish']['needs']) == {'prepare', 'desktop', 'windows-arm64', 'android'}
+
+
+def test_the_build_copies_no_tool_that_is_not_there():
+    """A file deleted from tools/ stopped the macOS builds, an hour into a release."""
+    import re
+    root = Path(__file__).resolve().parents[1]
+    for flow in (root / '.github' / 'workflows').glob('*.yml'):
+        for name in re.findall(r'\b(?:cp|bash|python3?) (tools/[\w./-]+)', flow.read_text()):
+            assert (root / name).is_file(), f'{flow.name}: {name}'
 
 
 # ---- a build run by hand is a release ---------------------------------------

@@ -11,7 +11,8 @@ game's own modules, into extras/vendor/dosidicus_data.js.
     python tools/update_extras_data.py --check    exit 1 if it is out of date
 
 tests/test_extras_tools.py runs the check, so the tools cannot quietly fall
-behind the game again.
+behind the game again. A new version number alone does not fail it: every
+release build writes its version into the file (tools/release_support.py).
 """
 import json
 import re
@@ -66,10 +67,14 @@ def rendered():
             f'window.DOSIDICUS = {body};\n')
 
 
+def without_version(text):
+    return re.sub(r'^ "game_version": ".*"', '', text, flags=re.M)
+
+
 if __name__ == '__main__':
     text = rendered()
     if '--check' in sys.argv[1:]:
-        if not TARGET.exists() or TARGET.read_text() != text:
+        if not TARGET.exists() or without_version(TARGET.read_text()) != without_version(text):
             print(f'{TARGET.relative_to(ROOT)} is out of date: run tools/update_extras_data.py')
             sys.exit(1)
         print('up to date')

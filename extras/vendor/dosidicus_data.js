@@ -39,7 +39,7 @@ window.DOSIDICUS = {
   "sickness",
   "injured"
  ],
- "game_version": "3.5.0",
+ "game_version": "3.5.1",
  "input_sensors": [
   "aquarium_nearby",
   "can_see_food",

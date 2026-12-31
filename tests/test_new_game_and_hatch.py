@@ -173,9 +173,13 @@ def assert_newborn(test, parent_uuid, innate_pair, innate_value,
         value = brain.weights[innate_pair]
         test.assertTrue(abs(value - innate_value) < 1e-9
                         or abs(value - parent_value) <= 0.1 + 1e-9, value)
-        inherited = [e for e in brain.ledger._recent if e.mechanism == 'inheritance']
+        inherited = squid.lineage['inherited']
         test.assertTrue(inherited, "a hatchling inherits half its parent's weights")
-        test.assertTrue(all(e.detail['parent'] == parent_name for e in inherited))
+        test.assertTrue(all(gene['parent'] == parent_name for gene in inherited))
+        # The brain records the ones that changed it: none, now and then, when
+        # every weight handed down is the one a newborn has anyway.
+        changed = [e for e in brain.ledger._recent if e.mechanism == 'inheritance']
+        test.assertTrue(all(e.detail['parent'] == parent_name for e in changed))
     # The grown neuron and its learned synapse are gone: no grown neuron is
     # ever inherited.
     test.assertNotIn('parent_grown_neuron', brain.neuron_positions)

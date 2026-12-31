@@ -216,6 +216,18 @@ Troubleshooting (quick):
 
 ## Technical Overview
 
+### Make a release
+
+1. Set `dosidicus:` in the `version` file to the new version, and add a
+   `## VERSION` part to `CHANGELOG.md` saying what changed.
+2. In GitHub **Actions**, select **Release all platforms (Windows, macOS,
+   Linux, Android)**, then **Run workflow**. Nothing has to be filled in; tick
+   *draft* to look at the release before it is public.
+
+It builds and checks all five downloads - Windows x64 and ARM64, one macOS DMG
+for Apple Silicon and Intel, Linux, and the signed Android APK - and creates
+the release only if every one of them succeeded.
+
 ### Build a macOS DMG installer
 
 In GitHub **Actions**, select **Build (Nuitka)**, then **Run workflow** on
@@ -226,8 +238,8 @@ Download `nuitka-macos-arm64-dmg` (Apple Silicon) or `nuitka-macos-x64-dmg`
 Open it and drag **Dosidicus.app** onto the **Applications** shortcut, then
 eject the disk image and launch the app from Applications.
 
-The **Release all platforms** workflow also includes both versioned DMGs and
-their SHA-256 checksums in the release assets. The apps are ad-hoc signed;
+A release carries one universal DMG for both, with its SHA-256 checksum. The apps
+are ad-hoc signed;
 Developer ID signing and Apple notarization are not configured. macOS may
 require approval under **System Settings → Privacy & Security → Open Anyway**.
 Saves and settings are stored in `~/Library/Application Support/Dosidicus`.

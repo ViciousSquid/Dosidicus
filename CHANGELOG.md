@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.5.1
+
+- **Squids grow up!**
+   - A squid hatches small and is full size after six minutes, a minute for each year
+   - `hatchling_size` and `growing_seconds` in `config.ini` change this, or turn it off
+- Fixed: a sleeping squid keeps its own size and colour
+- Fixed: a squid stops at its food instead of swimming past it at higher speeds
+- Fixed: a crash at startup when run from source with the newest PyQt5
+- Fixed: the game starts on Python 3.9 again
+- New example squid: Cuthbert
+- Updated squid facts
+
+Thanks to [Joshua-Anojulu](https://github.com/Joshua-Anojulu) for the growing, sleeping, food and Python 3.9 changes.
+
 ## 3.5.0
 
 Everything since 3.2.0.
