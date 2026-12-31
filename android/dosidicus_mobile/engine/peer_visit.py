@@ -92,6 +92,8 @@ class World:
         return plan
 
     def ink_visitor(self, actor):
+        if self.sim.egg_on_screen:
+            return
         self.sim.ink_clouds.append({'x': actor.x, 'y': actor.y,
                                    't': self.squid.brain.sim_time, 'ttl': 3.})
 

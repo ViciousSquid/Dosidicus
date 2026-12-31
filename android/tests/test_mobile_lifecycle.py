@@ -327,3 +327,64 @@ def test_a_curious_squid_pushes_a_headstone_which_stays_a_toy_for_good(monkeypat
     # Never pushed out of the tank.
     stone['x'] = sim.tank_size[0] - 40.
     assert sim.push_headstone(stone, 1) == sim.tank_size[0] - 30.
+
+
+def test_a_dead_parents_egg_grows_into_the_one_that_hatches():
+    sim = Simulation()
+    assert sim.record_reproduction('grow-mate', 'mate-uuid', 'Mate')
+    run(sim, 5)
+    assert sim.egg_growth() == 0.             # as it was laid, while its parent lives
+    sim.squid.health = 0.
+    sim.update(.1)
+    assert sim.squid.lifecycle.is_dead and sim.egg_growth() == 0.
+    growth = []
+    while not sim.hatching:
+        growth.append(sim.egg_growth())
+        sim.update(.05)
+    assert growth == sorted(growth) and growth[0] == 0. and growth[-1] == 1.
+    assert sim.egg_growth() == 0.
+
+
+def test_sleep_mends_a_wounded_squid_but_never_fully():
+    from src.lifecycle import HEAL_CEILING
+    sim = Simulation()
+    squid = sim.squid
+
+    def night():
+        squid.is_sleeping, squid.sleepiness, squid.hunger = True, 100., 20.
+        squid.cleanliness = 100.              # dirt makes it ill, and the ill do not mend
+        while squid.is_sleeping:
+            squid.update_needs(1.)
+
+    squid.health = 60.
+    night()
+    assert 62. < squid.health < 66.           # one night is not enough
+    for _ in range(30):
+        night()
+    assert squid.health == HEAL_CEILING < 100.
+
+
+def test_nobody_inks_while_an_egg_is_on_the_screen():
+    from types import SimpleNamespace
+    from dosidicus_mobile.engine.peer_visit import World
+    sim = Simulation()
+    sim._create_ink_cloud()
+    assert len(sim.ink_clouds) == 1
+    assert sim.record_reproduction('ink-mate', 'mate-uuid', 'Mate')
+    assert sim.ink_clouds == []               # what was in the water went
+
+    def nobody_can():
+        sim._create_ink_cloud()
+        World.ink_visitor(SimpleNamespace(sim=sim, squid=sim.squid),
+                              SimpleNamespace(x=1., y=1.))
+        return sim.ink_clouds == []
+    assert nobody_can()                       # laid
+    sim.squid.health = 0.
+    while not sim.hatching:
+        sim.update(.1)
+        assert nobody_can()                   # growing
+    while sim.hatching:
+        assert nobody_can()                   # hatching
+        sim.update(.1)
+    sim._create_ink_cloud()
+    assert len(sim.ink_clouds) == 1

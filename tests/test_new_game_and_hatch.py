@@ -402,7 +402,126 @@ class NeglectTests(unittest.TestCase):
         self.assertEqual(recorder.messages, ["Squid is hatching!"])
 
 
+class EggGrowingTests(unittest.TestCase):
+
+    def test_4a_a_dead_parents_egg_grows_into_the_very_egg_that_hatches(self):
+        from PyQt5 import QtCore
+        from src.splash_screen import egg_box
+        WINDOW.start_new_game()
+        WINDOW.splash.hide()
+        logic, view = WINDOW.tamagotchi_logic, WINDOW.user_interface.view
+        self.assertTrue(logic.record_reproduction("visit4-mate", VISITOR_UUID, "Mate"))
+        item = logic.egg_item
+        laid = view.viewportTransform().mapRect(
+            item.mapRectToScene(QtCore.QRectF(egg_box(item.pixmap()))))
+        laid.translate(QtCore.QPointF(view.viewport().mapTo(WINDOW, QtCore.QPoint(0, 0))))
+
+        logic._grow_egg()
+        growing = logic._egg_growing
+        self.addCleanup(logic._remove_egg_item)
+        growing.growing.pause()
+        # It starts as the laid egg: same place, same size, the tank in view.
+        growing._grow(0.0)
+        first = growing.egg_rect()
+        self.assertLess((first.center() - laid.center()).manhattanLength(), 0.01)
+        self.assertAlmostEqual(first.height(), laid.height(), places=2)
+        self.assertFalse(item.isVisible())
+        # It only ever grows, and only ever comes nearer.
+        cover = MAIN.SplashScreen(WINDOW)
+        self.addCleanup(cover.deleteLater)
+        there = QtCore.QRectF(cover.egg_place(cover.frames[0], WINDOW))
+        heights, distances = [], []
+        for step in range(19):
+            growing._grow(step / 10)
+            rect = growing.egg_rect()
+            heights.append(rect.height())
+            distances.append((rect.center() - there.center()).manhattanLength())
+        self.assertEqual(heights, sorted(heights))
+        self.assertEqual(distances, sorted(distances, reverse=True))
+        self.assertEqual(growing.egg_rect(), there)
+        # And it ends as the first picture of the hatching, pixel for pixel.
+        def pixels(widget):
+            return widget.grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+        self.assertEqual(pixels(growing), pixels(cover))
+        # A window resized on the way is followed.
+        size = WINDOW.size()
+        self.addCleanup(WINDOW.resize, size)
+        WINDOW.resize(size.width() + 60, size.height() + 40)
+        growing.eventFilter(WINDOW, QtGui.QResizeEvent(WINDOW.size(), size))
+        self.assertEqual(growing.rect(), WINDOW.rect())
+        logic._remove_egg_item()
+        self.assertIsNone(logic._egg_growing)
+
+
+class NoInkBesideAnEggTests(unittest.TestCase):
+
+    def clouds(self):
+        return [item for item in WINDOW.user_interface.scene.items()
+                if isinstance(item.graphicsEffect(), QtWidgets.QGraphicsOpacityEffect)
+                and isinstance(item, QtWidgets.QGraphicsPixmapItem)]
+
+    def test_4a_nobody_inks_while_an_egg_is_on_the_screen(self):
+        from types import SimpleNamespace
+        from PyQt5 import QtTest
+        WINDOW._begin_new_life(after_death=True)
+        logic, squid = WINDOW.tamagotchi_logic, WINDOW.squid
+        self.assertTrue(logic.egg_on_screen())                  # hatching
+        self.assertFalse(logic.create_ink_cloud())
+        WINDOW.splash.end_animation()
+        self.assertFalse(logic.egg_on_screen())
+        self.assertTrue(logic.create_ink_cloud())               # hatched: it can
+        self.assertEqual(len(self.clouds()), 1)
+
+        self.assertTrue(logic.record_reproduction("ink-mate", VISITOR_UUID, "Mate"))
+        QtTest.QTest.qWait(900)
+        self.assertEqual(self.clouds(), [])                     # and what was there went
+        inked = squid.statistics.ink_clouds_created
+        logic.initial_startle_allowed = True
+        with mock.patch("random.random", return_value=0.0):
+            logic.startle_squid(source="incoming_rock")
+            squid.is_sleeping = True
+            squid.startle_awake()
+        logic.ink_visitor(SimpleNamespace(x=100., y=100.))
+        logic.neuron_output_monitor._handle_ink_cloud('act_ink', 100., squid)
+        self.assertEqual(self.clouds(), [])
+        self.assertEqual(squid.statistics.ink_clouds_created, inked)
+        self.assertNotEqual(squid.status, "inking")
+
+        squid.lifecycle.die("starved")                          # growing
+        self.assertFalse(logic.create_ink_cloud())
+        logic._remove_egg_item()
+
+
 class SceneClearingTests(unittest.TestCase):
+
+    def test_4a_a_newborns_tank_keeps_its_buttons_and_its_walls(self):
+        ui = WINDOW.user_interface
+        WINDOW._begin_new_life(after_death=True)
+        for item in [proxy for _button, proxy in ui.action_buttons] + [
+                ui.rect_item, ui.cleanliness_overlay, ui.points_label]:
+            self.assertIs(item.scene(), ui.scene)
+            self.assertTrue(item.isVisible())
+
+    def test_4a_a_hatchling_stays_in_its_egg_and_appears_where_it_was(self):
+        WINDOW._begin_new_life(after_death=True)
+        squid, logic = WINDOW.squid, WINDOW.tamagotchi_logic
+        before = (squid.squid_x, squid.squid_y, squid.hunger)
+        with mock.patch.object(logic, 'run_decision_engine') as decide:
+            for _ in range(5):
+                logic.update_simulation()
+            decide.assert_not_called()
+        self.assertEqual((squid.squid_x, squid.squid_y, squid.hunger), before)
+
+        splash, view = WINDOW.splash, WINDOW.user_interface.view
+        egg = splash.egg_place(splash.frames[0], WINDOW).center()
+        splash.end_animation()
+        self.assertFalse(squid.in_egg)
+        there = view.viewport().mapTo(WINDOW, view.mapFromScene(
+            squid.squid_x + squid.squid_width / 2, squid.squid_y + squid.squid_height / 2))
+        self.assertLessEqual((there - egg).manhattanLength(), 3)
+        with mock.patch.object(logic, 'run_decision_engine') as decide:
+            logic.update_simulation()
+            decide.assert_called_once()
 
     def test_4b_a_new_life_never_removes_a_child_item_on_its_own(self):
         """Removing a child item handed it back to Python while its parent

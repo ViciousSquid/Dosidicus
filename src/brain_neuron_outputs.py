@@ -554,8 +554,7 @@ class NeuronOutputMonitor:
         # squid.release_ink() does not exist anywhere in the project; the real
         # actuator is TamagotchiLogic.create_ink_cloud(), used by startle_awake.
         if logic and hasattr(logic, 'create_ink_cloud'):
-            logic.create_ink_cloud()
-            if squid:
+            if logic.create_ink_cloud() is not False and squid:
                 squid.status = "inking"
 
     def _handle_change_color(self, neuron_name, activation, squid, **kwargs):

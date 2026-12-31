@@ -673,6 +673,7 @@ class MainWindow(QtWidgets.QMainWindow):
             print(f"\x1b[43m Neurogenesis cooldown:\033[0m {self.neuro_cooldown}")
         
         self.squid.memory_manager.clear_all_memories()
+        self.squid.in_egg = True        # until the shell opens (start_simulation)
         self.show_splash_screen(egg_born=egg_born)
 
     def check_tutorial_preference(self):
@@ -879,12 +880,21 @@ class MainWindow(QtWidgets.QMainWindow):
                 # drawn as a visitor arrives (a group of lines) was still up.
                 if item.parentItem() is not None:
                     continue
+                # The window's own furniture - the tank, the labels, the FEED /
+                # CLEAN / MEDICINE buttons - is not the old squid's. It used to
+                # go with the rest, and the newborn's tank had no buttons.
+                if self.user_interface.is_persistent_scene_item(item):
+                    continue
                 # Keep the background (if it exists) and remove everything else
                 if background_item is None or item != background_item:
                     items_to_remove.append(item)
             
             for item in items_to_remove:
                 self.user_interface.scene.removeItem(item)
+
+            # The dirt text was in the scene and is now gone with the rest.
+            self.user_interface.dirty_text_items = []
+            self.user_interface.dirty_text_target_count = 0
             
             # Clear decoration tracking
             if hasattr(self.user_interface, 'awarded_decorations'):
@@ -1191,9 +1201,26 @@ class MainWindow(QtWidgets.QMainWindow):
         """The squid from that egg is ready."""
         self.user_interface.show_message(self.EGG_HATCHED_MESSAGE)
 
+    def _put_squid_in_shell(self):
+        """The hatchling is where its egg was, as the shell gives way to it."""
+        splash, view = getattr(self, 'splash', None), self.user_interface.view
+        if splash is None or not splash.frames:
+            return
+        egg = splash.egg_place(splash.frames[0], self).center()
+        middle = view.mapToScene(view.viewport().mapFrom(self, egg))
+        squid = self.squid
+        squid.squid_x = int(middle.x() - squid.squid_width / 2)
+        squid.squid_y = int(middle.y() - squid.squid_height / 2)
+        squid.squid_item.setPos(squid.squid_x, squid.squid_y)
+        squid.update_view_cone()
+        squid.update_head_icon_positions()
+
     def start_simulation(self):
         """Begin the simulation - brain window is already visible for new games"""
         self.cleanup_duplicate_squids()
+        if getattr(self.squid, 'in_egg', False):
+            self.squid.in_egg = False
+            self._put_squid_in_shell()
         self.tamagotchi_logic.set_simulation_speed(1)
         self.tamagotchi_logic.start_autosave()
 

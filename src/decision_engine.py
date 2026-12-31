@@ -324,8 +324,8 @@ class DecisionEngine:
 
         if decision == "inking":
             logic = getattr(s, 'tamagotchi_logic', None)
-            if logic is not None and hasattr(logic, 'create_ink_cloud'):
-                logic.create_ink_cloud()
+            if (logic is not None and hasattr(logic, 'create_ink_cloud')
+                    and logic.create_ink_cloud() is not False):
                 return "inking!"
             return self._drift()
 

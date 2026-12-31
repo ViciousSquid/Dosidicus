@@ -16,7 +16,7 @@ from .tint import rgb_of
 from .interactions import RockInteractionManager
 from .interactions2 import PoopInteractionManager
 from .config_manager import ConfigManager
-from .lifecycle import (Lifecycle, EGG_HATCHING, CAUSE_STARVED,
+from .lifecycle import (Lifecycle, heal_in_sleep, EGG_HATCHING, CAUSE_STARVED,
                         CAUSE_NEGLECTED, CAUSE_SICKNESS, CAUSE_INJURED)
 from .plugin_manager import PluginManager
 from .brain_neuron_hooks import BrainNeuronHooks
@@ -36,31 +36,6 @@ try:
     _PERF_TRACKING_AVAILABLE = True
 except ImportError:
     _PERF_TRACKING_AVAILABLE = False
-
-#: Health regained per tick of sleep by a squid that is fed and well, and the
-#: hunger above which a sleeping squid is too hungry to mend.
-HEAL_PER_TICK = 0.05
-HEAL_BELOW_HUNGER = 70.0
-
-
-
-def heal_in_sleep(squid, speed: float = 1.0) -> float:
-    """Mend a sleeping squid a little, if it is fed and well. Returns how much.
-
-    A parent, which no longer eats, does not mend: that is what it is to be
-    one.
-    """
-    if not getattr(squid, 'is_sleeping', False) or getattr(squid, 'is_sick', False):
-        return 0.0
-    if not getattr(getattr(squid, 'lifecycle', None), 'can_eat', True):
-        return 0.0
-    health = float(getattr(squid, 'health', 100.0) or 0.0)
-    if health >= 100.0 or float(getattr(squid, 'hunger', 0.0) or 0.0) >= HEAL_BELOW_HUNGER:
-        return 0.0
-    mended = min(100.0, health + HEAL_PER_TICK * float(speed)) - health
-    squid.health = health + mended
-    return mended
-
 
 #: How much calmer a squid gets, each tick, while it is hiding in a plant.
 PLANT_CALM_PER_TICK = 2.5
@@ -1358,8 +1333,37 @@ class TamagotchiLogic:
     #: How long an ink cloud takes to fade away.
     INK_FADE_MS = 10000
 
+    def egg_on_screen(self):
+        """True while there is an egg to see: laid and lying in the tank,
+        growing after its parent's death, or hatching."""
+        squid = self.squid
+        return (getattr(squid, 'in_egg', False) is True
+                or isinstance(getattr(getattr(squid, 'lifecycle', None), 'egg', None), dict))
+
+    def clear_ink(self):
+        """The ink in the water thins out at once, for an egg just laid."""
+        for item, fading in list(getattr(self, '_ink_fading', ())):
+            try:
+                if fading.state() != QtCore.QAbstractAnimation.Running:
+                    continue
+                fading.pause()
+                left = fading.currentValue()
+                fading.stop()
+                fading.setDuration(500)
+                fading.setStartValue(left)
+                fading.start()
+            except RuntimeError:            # gone with its cloud
+                pass
+        self._ink_fading = []
+
     def create_ink_cloud(self, position=None, *, record=True):
-        """Create an ink cloud with guaranteed fade-out after 10 seconds"""
+        """Create an ink cloud with guaranteed fade-out after 10 seconds.
+
+        Never while an egg is on the screen, whoever would ink. Returns
+        whether there is a cloud.
+        """
+        if TamagotchiLogic.egg_on_screen(self):
+            return False
         # Inking is something the squid did, and whatever follows is what it
         # will come to expect of inking - whether or not the ink had anything
         # to do with it (src/causal_learning: beliefs).
@@ -1409,6 +1413,8 @@ class TamagotchiLogic:
 
         # Start the animation and deduct points
         fade_out_animation.start()
+        self._ink_fading = [each for each in getattr(self, '_ink_fading', [])[-9:]
+                            ] + [(ink_cloud_item, fade_out_animation)]
         if record:
             self.statistics_window.award(-250)
             self.record_statistic_event('ink_clouds_created')
@@ -1417,6 +1423,7 @@ class TamagotchiLogic:
         # Backup timer to force remove it, should the animation ever fail.
         QtCore.QTimer.singleShot(self.INK_FADE_MS + 500,
                                  lambda: self.force_remove_ink_cloud(ink_cloud_item))
+        return True
 
     def force_remove_ink_cloud(self, ink_cloud_item):
         """Force remove the ink cloud if it still exists after timeout"""
@@ -1502,6 +1509,12 @@ class TamagotchiLogic:
         if self.simulation_speed == 0:
             return
 
+        # Still in its egg: a squid lives from when the shell opens, not
+        # behind the hatching, where it swam off, aged and even inked unseen.
+        if getattr(self.squid, 'in_egg', False) is True:
+            self._statistics_elapsed_seconds()      # time that was not lived
+            return
+
         # Record continuous model statistics once per simulation callback.
         # Sleep duration is elapsed wall-clock time, matching the former
         # time.time()-based statistic. The timer already fires more often at
@@ -1558,7 +1571,9 @@ class TamagotchiLogic:
                 elapsed_seconds = self.simulation_timer.interval() / 1000.0
 
                 recovery_rate = 28.0 * elapsed_seconds
-                self.squid.sleepiness = max(0.0, self.squid.sleepiness - recovery_rate)
+                tired = self.squid.sleepiness
+                self.squid.sleepiness = max(0.0, tired - recovery_rate)
+                heal_in_sleep(self.squid, tired - self.squid.sleepiness)
 
                 # Small restorative effects while sleeping.
                 self.squid.happiness = min(
@@ -2672,16 +2687,6 @@ class TamagotchiLogic:
                         self._set_sickness_state(True)
                 # Sickness persists until medicine or an explicit game reset.
 
-                # Wounds heal in sleep, in a squid that is fed and not ill.
-                # Health used only ever to go down, so every fight and every
-                # thrown rock was permanent damage: thirteen lost fights killed
-                # a squid whatever happened in between, which makes a squid
-                # that meets others often a squid that dies soon. What a fight
-                # leaves for good is what it should leave - the memory of it,
-                # the experience, and the mark on its aggression - not a body
-                # that can never recover.
-                heal_in_sleep(self.squid, self.simulation_speed)
-
                 # New logic for health decrease based on happiness and cleanliness
                 if self.squid.happiness < 20 and self.squid.cleanliness < 20:
                     health_decrease = 0.2 * self.simulation_speed  # Rapid decrease
@@ -3160,6 +3165,7 @@ class TamagotchiLogic:
                 # The egg is laid regardless; it hatches from what it carries.
                 print(f"[Lifecycle] could not take this parent's genes: {e}")
         self._place_egg()
+        self.clear_ink()
         try:
             self.save_game()
         except Exception as e:
@@ -3271,7 +3277,41 @@ class TamagotchiLogic:
             self.squid.mark_scene_objects_dirty()
         return item
 
+    def _await_hatching(self):
+        """A dead squid's three seconds before what follows it. An egg it left
+        spends them becoming the egg that hatches."""
+        if self.squid.lifecycle.egg:
+            from .lifecycle import EGG_GROWS_AFTER
+            QtCore.QTimer.singleShot(int(EGG_GROWS_AFTER * 1000), self._grow_egg)
+        QtCore.QTimer.singleShot(self.HATCH_DELAY_MS, self.continue_after_death)
+
+    def _grow_egg(self):
+        """The egg grows and moves from where it was laid to where the egg of
+        a new game is, while the tank fades to white around it: it ends as the
+        very picture the hatching starts from, which takes over unseen."""
+        item = getattr(self, 'egg_item', None)
+        view = getattr(self.user_interface, 'view', None)
+        if item is None or view is None or getattr(self, '_egg_growing', None) is not None:
+            return
+        from .splash_screen import EggGrowing, SplashScreen, egg_box
+        frame = SplashScreen.load_frame(1)
+        if frame is None:
+            return
+        window = self.user_interface.window
+        laid = view.viewportTransform().mapRect(
+            item.mapRectToScene(QtCore.QRectF(egg_box(item.pixmap()))))
+        laid.translate(QtCore.QPointF(view.viewport().mapTo(window, QtCore.QPoint(0, 0))))
+        self._egg_growing = EggGrowing(window, frame, laid)
+        item.setVisible(False)              # it is the growing one from here on
+
     def _remove_egg_item(self):
+        growing = getattr(self, '_egg_growing', None)
+        self._egg_growing = None
+        if growing is not None:
+            try:
+                growing.end()
+            except RuntimeError:            # gone with its window
+                pass
         item = getattr(self, 'egg_item', None)
         self.egg_item = None
         if item is None:
@@ -3295,7 +3335,7 @@ class TamagotchiLogic:
             # headstone came back with the decorations; what follows picks up
             # from the saved state, and only once.
             self._lay_to_rest()
-            QtCore.QTimer.singleShot(self.HATCH_DELAY_MS, self.continue_after_death)
+            self._await_hatching()
 
     def _lay_to_rest(self):
         """A dead squid stops, and its body gives way to its headstone."""
@@ -3381,7 +3421,7 @@ class TamagotchiLogic:
             self.save_game()
         except Exception as e:
             print(f"[Lifecycle] could not save the death: {e}")
-        QtCore.QTimer.singleShot(self.HATCH_DELAY_MS, self.continue_after_death)
+        self._await_hatching()
 
     def continue_after_death(self):
         """What follows a death: the parent's egg hatches, or - with no egg -
