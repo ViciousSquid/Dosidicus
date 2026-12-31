@@ -410,7 +410,7 @@ ACHIEVEMENT_DEFINITIONS: Dict[str, Achievement] = {
         id="first_ink_cloud", 
         name="ach_first_ink_cloud_name",
         description="ach_first_ink_cloud_desc",
-        icon="🖤", category="ink", points=15, tier=1,
+        icon="smoke_screen.png", category="ink", points=15, tier=1,
     ),
     "ink_clouds_20": Achievement(
         id="ink_clouds_20", 

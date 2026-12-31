@@ -66,6 +66,24 @@ localisation.CURRENT_LANGUAGE = LANGUAGE
 # UI COMPONENTS
 # =============================================================================
 
+def _icon_label(icon: str, size: int, colour: str) -> QtWidgets.QLabel:
+    """An achievement's icon: an emoji, or a black shape from images/ shown in
+    this colour, as wide as `size`."""
+    if not icon.endswith('.png'):
+        return QtWidgets.QLabel(icon)
+    label = QtWidgets.QLabel()
+    shape = QtGui.QPixmap(os.path.join('images', icon))
+    if not shape.isNull():
+        shape = shape.scaled(size, size, QtCore.Qt.KeepAspectRatio,
+                             QtCore.Qt.SmoothTransformation)
+        painter = QtGui.QPainter(shape)
+        painter.setCompositionMode(QtGui.QPainter.CompositionMode_SourceIn)
+        painter.fillRect(shape.rect(), QtGui.QColor(colour))
+        painter.end()
+        label.setPixmap(shape)
+    return label
+
+
 class AchievementNotification(QtWidgets.QWidget):
     """Toast notification for achievement unlocks - LARGER VERSION with description"""
 
@@ -84,7 +102,6 @@ class AchievementNotification(QtWidgets.QWidget):
         self.setAttribute(QtCore.Qt.WA_TranslucentBackground)
         
         container = QtWidgets.QFrame(self)
-        container.setFixedWidth(DisplayScaling.scale(490))
         container.move(DisplayScaling.scale(15), DisplayScaling.scale(7))
 
         # Simple dark rectangle background
@@ -107,7 +124,7 @@ class AchievementNotification(QtWidgets.QWidget):
         layout.setSpacing(DisplayScaling.scale(14))
 
         # Icon - larger
-        icon_label = QtWidgets.QLabel(self.achievement.icon)
+        icon_label = _icon_label(self.achievement.icon, DisplayScaling.scale(76), 'white')
         icon_label.setStyleSheet(f"""
             font-size: {DisplayScaling.font_size(52)}px; 
             background: transparent; 
@@ -166,13 +183,15 @@ class AchievementNotification(QtWidgets.QWidget):
 
         layout.addLayout(text_layout, 1)
 
-        # As tall as its words need, in any language and font: at a fixed
-        # height a description of two lines was cut off.
+        # As tall as its words need, and as wide as the longest of them, in any
+        # language and font: at a fixed size they were cut off.
+        for label in (header, name_label, desc_label, points_label):
+            label.ensurePolished()
         layout.activate()
-        height = max(DisplayScaling.scale(145),
-                     layout.totalHeightForWidth(container.width()))
-        container.setFixedHeight(height)
-        self.setFixedSize(DisplayScaling.scale(520), height + DisplayScaling.scale(15))
+        width = max(DisplayScaling.scale(490), layout.totalMinimumSize().width())
+        height = max(DisplayScaling.scale(145), layout.totalHeightForWidth(width))
+        container.setFixedSize(width, height)
+        self.setFixedSize(width + DisplayScaling.scale(30), height + DisplayScaling.scale(15))
 
     def _setup_animation(self):
         self.opacity_effect = QtWidgets.QGraphicsOpacityEffect(self)
@@ -288,7 +307,7 @@ class AchievementsWindow(QtWidgets.QDialog):
         layout = QtWidgets.QHBoxLayout(card)
 
         # Icon styling - remains largely the same, but will appear clearer on the lighter background.
-        icon = QtWidgets.QLabel(ach.icon if unlocked else "🔒")
+        icon = _icon_label(ach.icon if unlocked else "🔒", DisplayScaling.scale(38), 'black')
         icon.setStyleSheet(f"font-size: {DisplayScaling.font_size(28)}px;")
         icon.setFixedWidth(DisplayScaling.scale(50))
         layout.addWidget(icon)
