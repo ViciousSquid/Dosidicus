@@ -23,7 +23,8 @@ def test_an_ink_cloud_fades_and_then_goes():
     logic = SimpleNamespace(
         INK_FADE_MS=600, user_interface=ui,
         squid=SimpleNamespace(squid_x=100, squid_y=100, squid_width=60,
-                              squid_height=40, ui=ui),
+                              squid_height=40, ui=ui,
+                              size_share=lambda: 1.0),
         statistics_window=SimpleNamespace(award=lambda points: None),
         record_statistic_event=lambda name: None)
     logic.remove_ink_cloud = lambda item: TamagotchiLogic.remove_ink_cloud(logic, item)

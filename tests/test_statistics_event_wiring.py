@@ -92,6 +92,9 @@ class FakeSquid:
         self.is_sick = False
         self.statistics = SquidStatistics(self)
 
+    def size_share(self):
+        return 1.0
+
 
 class RecordingMentalStateManager:
     def __init__(self):

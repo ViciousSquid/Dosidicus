@@ -492,6 +492,30 @@ class NoInkBesideAnEggTests(unittest.TestCase):
         logic._remove_egg_item()
 
 
+class SmallInkTests(unittest.TestCase):
+
+    def test_4a_a_squid_still_growing_makes_a_small_ink_cloud(self):
+        from src.lifecycle import size_at_age
+        WINDOW._begin_new_life(after_death=True)
+        WINDOW.splash.end_animation()
+        logic, squid = WINDOW.tamagotchi_logic, WINDOW.squid
+
+        def cloud_at(age):
+            with mock.patch.object(squid.statistics, 'get_total_age_seconds', return_value=age):
+                self.assertTrue(logic.create_ink_cloud())
+            item = logic._ink_fading[-1][0]
+            middle = item.sceneBoundingRect().center()
+            self.assertAlmostEqual(middle.x(), squid.squid_x + squid.squid_width / 2, delta=2)
+            self.assertAlmostEqual(middle.y(), squid.squid_y + squid.squid_height / 2, delta=2)
+            return item.pixmap().width()
+        newborn, half, nearly, grown, old = map(cloud_at, (0, 180, 359, 360, 99999))
+        self.assertLess(newborn, half)
+        self.assertLess(half, nearly)
+        self.assertLessEqual(nearly, grown)
+        self.assertEqual(grown, old)
+        self.assertAlmostEqual(newborn / grown, size_at_age(0, logic.lifecycle_config), delta=0.02)
+
+
 class SceneClearingTests(unittest.TestCase):
 
     def test_4a_a_newborns_tank_keeps_its_buttons_and_its_walls(self):

@@ -4,11 +4,14 @@
 
 - **Squids grow up!**
    - A squid hatches small and is full size after six minutes, a minute for each year
+   - A squid that is still growing makes a smaller ink cloud
    - `hatchling_size` and `growing_seconds` in `config.ini` change this, or turn it off
 - **An egg hatches in one unbroken scene**
    - When its parent dies the egg grows, moves to the middle and cracks there, and the hatchling appears in its shell
    - No squid inks while an egg is on the screen
 - Sleep heals a fed, healthy squid a little, but never above 90 health
+- Fixed: the text of an achievement always fits in its pop-up
+- German is complete: 493 missing texts added, and a squid is now a "Kalmar"
 - Fixed: the FEED, CLEAN and MEDICINE buttons no longer disappear when a new squid hatches
 - Fixed: a sleeping squid keeps its own size and colour
 - Fixed: a squid stops at its food instead of swimming past it at higher speeds

@@ -403,8 +403,8 @@ class TankView(Widget):
 
             # Ink clouds (drawn over the squid, fading out with age).
             now = sim.squid.brain.sim_time
-            ink_sz = squid_w * 1.9
             for c in sim.ink_clouds:
+                ink_sz = squid_w * 1.9 * c.get("size", 1.0)
                 age = now - c["t"]
                 alpha = max(0.0, 1.0 - age / c.get("ttl", 3.0))
                 ix, iy = self._map(c["x"], c["y"])

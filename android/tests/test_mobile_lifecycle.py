@@ -388,3 +388,15 @@ def test_nobody_inks_while_an_egg_is_on_the_screen():
         sim.update(.1)
     sim._create_ink_cloud()
     assert len(sim.ink_clouds) == 1
+
+
+def test_a_squid_still_growing_makes_a_small_ink_cloud():
+    from src.lifecycle import size_at_age
+    sim = Simulation()
+    sizes = []
+    for age in (0., 180., 359., 360., 9999.):
+        sim.squid.age_seconds = age
+        sim._create_ink_cloud()
+        sizes.append(sim.ink_clouds[-1]['size'])
+    assert sizes[0] == size_at_age(0., sim.lifecycle_config) < sizes[1] < sizes[2] < 1.
+    assert sizes[3:] == [1., 1.]

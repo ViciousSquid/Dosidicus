@@ -458,8 +458,11 @@ class Simulation:
         if self.egg_on_screen:
             return
         squid = self.squid
+        # Still growing, it has less ink (src/lifecycle.py, as on desktop).
+        from src.lifecycle import size_at_age
         self.ink_clouds.append({"x": squid.x, "y": squid.y,
-                                "t": squid.brain.sim_time, "ttl": 3.0})
+                                "t": squid.brain.sim_time, "ttl": 3.0,
+                                "size": size_at_age(squid.age_seconds, self.lifecycle_config)})
         self.stats.on_ink_cloud()
         self.achievements.on_ink_cloud()
         squid.remember("behaviour", "ink_cloud", "Startled — released an ink cloud!",

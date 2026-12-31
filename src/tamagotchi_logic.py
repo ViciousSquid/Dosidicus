@@ -1377,6 +1377,13 @@ class TamagotchiLogic:
                     print(f"[ActionDiscovery] ink not noted: {type(e).__name__}: {e}")
         from .display_scaling import DisplayScaling
         ink_cloud_pixmap = DisplayScaling.to_points(QtGui.QPixmap(os.path.join("images", "inkcloud.png")))
+        if position is None:
+            # Still growing, it has less ink: a cloud in proportion to its body.
+            share = self.squid.size_share()
+            if share < 1.0:
+                ink_cloud_pixmap = ink_cloud_pixmap.scaled(
+                    ink_cloud_pixmap.size() * share,
+                    QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
         ink_cloud_item = QtWidgets.QGraphicsPixmapItem(ink_cloud_pixmap)
         
         # Set the center of the ink cloud to match the center of the squid
