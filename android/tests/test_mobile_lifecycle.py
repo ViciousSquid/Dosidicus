@@ -195,7 +195,8 @@ def test_a_parent_does_not_eat_or_visit_and_its_egg_hatches_with_inherited_weigh
     parent.hunger, parent.health = 100., .05
     sim.update(1.)
     assert parent.lifecycle.death_cause == 'starved'
-    run(sim, Simulation.HATCH_DELAY)
+    from src.lifecycle import EGG_HATCHES_AFTER
+    run(sim, EGG_HATCHES_AFTER)
     child = sim.squid
     assert child is not parent and child.inherited_from == ['Guest', 'Resident']
     assert sim.lifecycle_events[-1] == 'An egg is hatching!'
@@ -341,7 +342,8 @@ def test_a_dead_parents_egg_grows_into_the_one_that_hatches():
     while not sim.hatching:
         growth.append(sim.egg_growth())
         sim.update(.05)
-    assert growth == sorted(growth) and growth[0] == 0. and growth[-1] == 1.
+    # A step a second, and nothing in between.
+    assert growth == sorted(growth) and sorted(set(growth)) == [0., .2, .4, .6, .8, 1.]
     assert sim.egg_growth() == 0.
 
 

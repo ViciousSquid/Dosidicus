@@ -152,20 +152,22 @@ def heal_in_sleep(squid, rested: float) -> float:
     return mended
 
 
-#: After its parent dies an egg becomes the egg that hatches: from this many
-#: seconds after the death, for this many, it grows from where it was laid to
-#: the size and place of the egg a new game opens with. It is there before the
-#: hatching starts, HATCH_DELAY (3 s) after the death.
-EGG_GROWS_AFTER = 0.9
-EGG_GROWS_FOR = 1.8
+#: After its parent dies an egg becomes the egg that hatches: once a second,
+#: at the pace of everything else in the tank, it jumps a step larger and
+#: nearer to the size and place of the egg a new game opens with. A second
+#: after the last step the hatching starts.
+EGG_STEPS = 5
+EGG_STEP_SECONDS = 1.0
+EGG_HATCHES_AFTER = (EGG_STEPS + 1) * EGG_STEP_SECONDS
 
 
 def egg_growth(seconds_since_death: float) -> float:
     """How far a dead parent's egg has come towards hatching: 0 as it was
-    laid, 1 the size of the hatching egg and in its place."""
-    share = (seconds_since_death - EGG_GROWS_AFTER) / EGG_GROWS_FOR
-    share = max(0.0, min(1.0, share))
-    return share * share * (3.0 - 2.0 * share)      # starts and stops gently
+    laid, 1 the size of the hatching egg and in its place, and between them
+    only whole steps."""
+    # The sum of many small ticks can fall a hair short of a whole second.
+    step = int(seconds_since_death / EGG_STEP_SECONDS + 1e-6)
+    return max(0, min(EGG_STEPS, step)) / EGG_STEPS
 
 
 def is_valid_mating_id(value: Any) -> bool:

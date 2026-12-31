@@ -3285,17 +3285,19 @@ class TamagotchiLogic:
         return item
 
     def _await_hatching(self):
-        """A dead squid's three seconds before what follows it. An egg it left
-        spends them becoming the egg that hatches."""
+        """A dead squid's moment before what follows it: three seconds, or for
+        an egg it left as long as that takes to become the egg that hatches."""
+        delay = self.HATCH_DELAY_MS
         if self.squid.lifecycle.egg:
-            from .lifecycle import EGG_GROWS_AFTER
-            QtCore.QTimer.singleShot(int(EGG_GROWS_AFTER * 1000), self._grow_egg)
-        QtCore.QTimer.singleShot(self.HATCH_DELAY_MS, self.continue_after_death)
+            from .lifecycle import EGG_HATCHES_AFTER, EGG_STEP_SECONDS
+            QtCore.QTimer.singleShot(int(EGG_STEP_SECONDS * 1000), self._grow_egg)
+            delay = int(EGG_HATCHES_AFTER * 1000)
+        QtCore.QTimer.singleShot(delay, self.continue_after_death)
 
     def _grow_egg(self):
         """The egg grows and moves from where it was laid to where the egg of
-        a new game is, while the tank fades to white around it: it ends as the
-        very picture the hatching starts from, which takes over unseen."""
+        a new game is, a step a second, while the tank goes white around
+        it: it ends as the very picture the hatching starts from, which takes over unseen."""
         item = getattr(self, 'egg_item', None)
         view = getattr(self.user_interface, 'view', None)
         if item is None or view is None or getattr(self, '_egg_growing', None) is not None:

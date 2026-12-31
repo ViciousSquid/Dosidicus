@@ -1243,7 +1243,10 @@ class Simulation:
 
     def _after_death(self, dt):
         self._death_t += dt
-        if self._death_t >= self.HATCH_DELAY:
+        from src.lifecycle import EGG_HATCHES_AFTER
+        # A tick's sum can fall a hair short of a whole second.
+        delay = EGG_HATCHES_AFTER if self.squid.lifecycle.egg else self.HATCH_DELAY
+        if self._death_t >= delay - 1e-6:
             self.continue_after_death()
         return self.last_status
 

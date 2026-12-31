@@ -7,7 +7,7 @@
    - A squid that is still growing makes a smaller ink cloud
    - `hatchling_size` and `growing_seconds` in `config.ini` change this, or turn it off
 - **An egg hatches in one unbroken scene**
-   - When its parent dies the egg grows, moves to the middle and cracks there, and the hatchling appears in its shell
+   - When its parent dies the egg grows and moves to the middle, a step a second, and cracks there, and the hatchling appears in its shell
    - No squid inks while an egg is on the screen
 - Sleep heals a fed, healthy squid a little, but never above 90 health
 - Fixed: the text of an achievement always fits in its pop-up

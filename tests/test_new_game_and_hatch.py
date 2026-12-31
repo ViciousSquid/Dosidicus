@@ -406,6 +406,7 @@ class EggGrowingTests(unittest.TestCase):
 
     def test_4a_a_dead_parents_egg_grows_into_the_very_egg_that_hatches(self):
         from PyQt5 import QtCore
+        from src.lifecycle import EGG_STEPS
         from src.splash_screen import egg_box
         WINDOW.start_new_game()
         WINDOW.splash.hide()
@@ -419,25 +420,22 @@ class EggGrowingTests(unittest.TestCase):
         logic._grow_egg()
         growing = logic._egg_growing
         self.addCleanup(logic._remove_egg_item)
-        growing.growing.pause()
-        # It starts as the laid egg: same place, same size, the tank in view.
-        growing._grow(0.0)
-        first = growing.egg_rect()
-        self.assertLess((first.center() - laid.center()).manhattanLength(), 0.01)
-        self.assertAlmostEqual(first.height(), laid.height(), places=2)
+        growing.growing.stop()
         self.assertFalse(item.isVisible())
-        # It only ever grows, and only ever comes nearer.
         cover = MAIN.SplashScreen(WINDOW)
         self.addCleanup(cover.deleteLater)
         there = QtCore.QRectF(cover.egg_place(cover.frames[0], WINDOW))
-        heights, distances = [], []
-        for step in range(19):
-            growing._grow(step / 10)
-            rect = growing.egg_rect()
-            heights.append(rect.height())
-            distances.append((rect.center() - there.center()).manhattanLength())
-        self.assertEqual(heights, sorted(heights))
-        self.assertEqual(distances, sorted(distances, reverse=True))
+        # Five steps, each as far as the last, from the laid egg to the
+        # hatching one: larger every time, and nearer.
+        self.assertEqual(EGG_STEPS, 5)
+        for step in range(1, EGG_STEPS + 1):
+            rect, share = growing.egg_rect(), step / EGG_STEPS
+            self.assertAlmostEqual(rect.height(), laid.height()
+                                   + (there.height() - laid.height()) * share, delta=1)
+            middle = laid.center() + (there.center() - laid.center()) * share
+            self.assertLess((rect.center() - middle).manhattanLength(), 1)
+            if step < EGG_STEPS:
+                growing.step()
         self.assertEqual(growing.egg_rect(), there)
         # And it ends as the first picture of the hatching, pixel for pixel.
         def pixels(widget):
@@ -451,6 +449,24 @@ class EggGrowingTests(unittest.TestCase):
         self.assertEqual(growing.rect(), WINDOW.rect())
         logic._remove_egg_item()
         self.assertIsNone(logic._egg_growing)
+
+
+class EggStepTests(unittest.TestCase):
+
+    def test_4a_the_egg_stands_still_between_its_steps(self):
+        """The game is retro and moves once a second: nothing glides."""
+        from PyQt5 import QtCore, QtTest
+        from src.splash_screen import EggGrowing, SplashScreen
+        growing = EggGrowing(WINDOW, SplashScreen.load_frame(1), QtCore.QRectF(20, 200, 20, 26))
+        self.addCleanup(growing.end)
+        seen, clock = [], QtCore.QElapsedTimer()
+        clock.start()
+        while clock.elapsed() < 2600:
+            rect = growing.egg_rect()
+            if not seen or seen[-1] != rect:
+                seen.append(rect)
+            QtTest.QTest.qWait(20)
+        self.assertEqual(len(seen), 3)          # at 0, 1 and 2 seconds
 
 
 class NoInkBesideAnEggTests(unittest.TestCase):

@@ -1,7 +1,7 @@
 from PyQt5 import QtCore, QtGui, QtWidgets
 import os
 from .display_scaling import DisplayScaling
-from .lifecycle import EGG_GROWS_AFTER, EGG_GROWS_FOR, egg_growth
+from .lifecycle import EGG_STEP_SECONDS, egg_growth
 from .localisation import Localisation
 
 def _shell(pixmap):
@@ -45,8 +45,9 @@ class EggGrowing(QtWidgets.QWidget):
     """A dead parent's egg becoming the egg that hatches (src/lifecycle.py).
 
     Laid over the whole window, menus and all, as the hatching is. The egg
-    goes from where it was laid to the hatching egg's size and place while
-    everything else fades to white, so the last thing it paints is exactly the
+    goes from where it was laid to the hatching egg's size and place in whole
+    steps, one a second and nothing in between - the game is retro, and moves
+    like that - while everything else goes white, so the last thing it paints is exactly the
     first picture of the hatching.
     """
     def __init__(self, window, frame, laid):
@@ -54,19 +55,24 @@ class EggGrowing(QtWidgets.QWidget):
         self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
         self.frame, self.egg, self.laid = frame, egg_alone(frame), QtCore.QRectF(laid)
         self.share = 0.0
+        self.seconds = 0.0
         self.setGeometry(window.rect())
         window.installEventFilter(self)
-        self.growing = QtCore.QVariantAnimation(self)
-        self.growing.setDuration(int(EGG_GROWS_FOR * 1000))
-        self.growing.setStartValue(0.0)
-        self.growing.setEndValue(EGG_GROWS_FOR)
-        self.growing.valueChanged.connect(self._grow)
+        self.growing = QtCore.QTimer(self)
+        self.growing.setTimerType(QtCore.Qt.PreciseTimer)
+        self.growing.setInterval(int(EGG_STEP_SECONDS * 1000))
+        self.growing.timeout.connect(self.step)
+        self.step()
         self.show()
         self.raise_()
         self.growing.start()
 
-    def _grow(self, seconds):
-        self.share = egg_growth(EGG_GROWS_AFTER + seconds)
+    def step(self):
+        """One step larger and nearer. The last one stops it."""
+        self.seconds += EGG_STEP_SECONDS
+        self.share = egg_growth(self.seconds)
+        if self.share >= 1.0:
+            self.growing.stop()
         self.update()
 
     def egg_rect(self):
@@ -210,25 +216,8 @@ class SplashScreen(QtWidgets.QWidget):
         print(f"                     ***  {hatched_msg}  ***")
         print(f"                      {look_after_msg}")
         print("                     ******************************")
+        self.hide()
         self.finished.emit()
-        self._fade_away()
-
-    #: How long the open shell takes to give way to the tank and its hatchling.
-    FADE_MS = 700
-
-    def _fade_away(self):
-        if not self.isVisible():
-            self.hide()
-            return
-        self.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
-        fading = QtWidgets.QGraphicsOpacityEffect(self)
-        self.setGraphicsEffect(fading)
-        self._fade = QtCore.QPropertyAnimation(fading, b"opacity", self)
-        self._fade.setDuration(self.FADE_MS)
-        self._fade.setStartValue(1.0)
-        self._fade.setEndValue(0.0)
-        self._fade.finished.connect(self.hide)
-        self._fade.start()
 
     def showEvent(self, event):
         if self.parent() is not None:
