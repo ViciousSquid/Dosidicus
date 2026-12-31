@@ -7,7 +7,8 @@ from types import SimpleNamespace
 
 from src import fighting
 from src.social_knowledge import fight_thoughts
-from src.tamagotchi_logic import HEAL_BELOW_HUNGER, HEAL_PER_TICK, heal_in_sleep
+from src.lifecycle import (HEAL_BELOW_HUNGER, HEAL_CEILING, HEAL_PER_SLEEPINESS,
+                           heal_in_sleep)
 
 import test_remote_mind_stage1 as mp
 
@@ -110,22 +111,36 @@ class WoundsHealInSleep(unittest.TestCase):
 
     def test_a_fed_well_sleeping_squid_mends(self):
         squid = self.squid()
-        self.assertAlmostEqual(heal_in_sleep(squid), HEAL_PER_TICK)
-        self.assertAlmostEqual(squid.health, 60.0 + HEAL_PER_TICK)
+        self.assertAlmostEqual(heal_in_sleep(squid, 28.0), 28.0 * HEAL_PER_SLEEPINESS)
+        self.assertAlmostEqual(squid.health, 60.0 + 28.0 * HEAL_PER_SLEEPINESS)
 
     def test_awake_hungry_or_ill_it_does_not(self):
         for change in (dict(is_sleeping=False), dict(is_sick=True),
-                       dict(hunger=HEAL_BELOW_HUNGER), dict(health=100.0)):
+                       dict(hunger=HEAL_BELOW_HUNGER), dict(health=0.0)):
             with self.subTest(**change):
-                self.assertEqual(heal_in_sleep(self.squid(**change)), 0.0)
+                self.assertEqual(heal_in_sleep(self.squid(**change), 28.0), 0.0)
 
     def test_a_parent_which_no_longer_eats_does_not_mend(self):
         parent = self.squid(lifecycle=SimpleNamespace(can_eat=False))
-        self.assertEqual(heal_in_sleep(parent), 0.0)
+        self.assertEqual(heal_in_sleep(parent, 28.0), 0.0)
 
-    def test_a_lost_fight_is_a_few_minutes_sleep_not_a_step_towards_death(self):
-        lost = -fighting.CONSEQUENCES[False]['health']
-        self.assertLess(lost / HEAL_PER_TICK, 300)
+    def test_sleep_never_heals_it_fully(self):
+        squid = self.squid()
+        for _ in range(1000):
+            heal_in_sleep(squid, 100.0)
+        self.assertEqual(squid.health, HEAL_CEILING)
+        self.assertLess(HEAL_CEILING, 100.0)
+        for health in (HEAL_CEILING, 95.0, 100.0):      # and never lowers it
+            squid.health = health
+            self.assertEqual(heal_in_sleep(squid, 100.0), 0.0)
+            self.assertEqual(squid.health, health)
+
+    def test_a_lost_fight_is_a_few_nights_sleep_not_one(self):
+        # From exhausted (100) to where the desktop squid wakes (25).
+        nights = -fighting.CONSEQUENCES[False]['health'] / (75.0 * HEAL_PER_SLEEPINESS)
+        self.assertGreater(nights, 1)
+        self.assertLessEqual(nights, 3)
+
 
 
 class AggressionIsAStatisticOnceItExists(unittest.TestCase):

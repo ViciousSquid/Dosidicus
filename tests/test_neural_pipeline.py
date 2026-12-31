@@ -68,6 +68,7 @@ def setUpModule():
     LOGIC = WINDOW.tamagotchi_logic
     BRAIN = WINDOW.brain_window.brain_widget
     SQUID = LOGIC.squid
+    SQUID.in_egg = False            # hatched: these are about a squid that lives
 
     # Hebbian learning rewrites weights on a timer; tests assert on exact
     # weights, so pin them for determinism.

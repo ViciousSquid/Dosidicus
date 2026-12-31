@@ -195,7 +195,8 @@ def test_a_parent_does_not_eat_or_visit_and_its_egg_hatches_with_inherited_weigh
     parent.hunger, parent.health = 100., .05
     sim.update(1.)
     assert parent.lifecycle.death_cause == 'starved'
-    run(sim, Simulation.HATCH_DELAY)
+    from src.lifecycle import EGG_HATCHES_AFTER
+    run(sim, EGG_HATCHES_AFTER)
     child = sim.squid
     assert child is not parent and child.inherited_from == ['Guest', 'Resident']
     assert sim.lifecycle_events[-1] == 'An egg is hatching!'
@@ -327,3 +328,82 @@ def test_a_curious_squid_pushes_a_headstone_which_stays_a_toy_for_good(monkeypat
     # Never pushed out of the tank.
     stone['x'] = sim.tank_size[0] - 40.
     assert sim.push_headstone(stone, 1) == sim.tank_size[0] - 30.
+
+
+def test_a_dead_parents_egg_grows_into_the_one_that_hatches():
+    sim = Simulation()
+    assert sim.record_reproduction('grow-mate', 'mate-uuid', 'Mate')
+    run(sim, 5)
+    assert sim.egg_growth() == 0.             # as it was laid, while its parent lives
+    sim.squid.health = 0.
+    sim.update(.1)
+    assert sim.squid.lifecycle.is_dead and sim.egg_growth() == 0.
+    assert sim.decorations_seen() == 1.
+    growth = []
+    while not sim.hatching:
+        growth.append(sim.egg_growth())
+        sim.update(.05)
+    # A step a second, and nothing in between.
+    assert growth == sorted(growth) and sorted(set(growth)) == [0., .2, .4, .6, .8, 1.]
+    assert sim.egg_growth() == 0.
+    # Nothing is drawn over it on the way, nor while it hatches.
+    assert sim.decorations_seen() == 0.
+    run(sim, 20)
+    assert not sim.hatching and sim.decorations_seen() == 1.
+
+
+def test_sleep_mends_a_wounded_squid_but_never_fully():
+    from src.lifecycle import HEAL_CEILING
+    sim = Simulation()
+    squid = sim.squid
+
+    def night():
+        squid.is_sleeping, squid.sleepiness, squid.hunger = True, 100., 20.
+        squid.cleanliness = 100.              # dirt makes it ill, and the ill do not mend
+        while squid.is_sleeping:
+            squid.update_needs(1.)
+
+    squid.health = 60.
+    night()
+    assert 62. < squid.health < 66.           # one night is not enough
+    for _ in range(30):
+        night()
+    assert squid.health == HEAL_CEILING < 100.
+
+
+def test_nobody_inks_while_an_egg_is_on_the_screen():
+    from types import SimpleNamespace
+    from dosidicus_mobile.engine.peer_visit import World
+    sim = Simulation()
+    sim._create_ink_cloud()
+    assert len(sim.ink_clouds) == 1
+    assert sim.record_reproduction('ink-mate', 'mate-uuid', 'Mate')
+    assert sim.ink_clouds == []               # what was in the water went
+
+    def nobody_can():
+        sim._create_ink_cloud()
+        World.ink_visitor(SimpleNamespace(sim=sim, squid=sim.squid),
+                              SimpleNamespace(x=1., y=1.))
+        return sim.ink_clouds == []
+    assert nobody_can()                       # laid
+    sim.squid.health = 0.
+    while not sim.hatching:
+        sim.update(.1)
+        assert nobody_can()                   # growing
+    while sim.hatching:
+        assert nobody_can()                   # hatching
+        sim.update(.1)
+    sim._create_ink_cloud()
+    assert len(sim.ink_clouds) == 1
+
+
+def test_a_squid_still_growing_makes_a_small_ink_cloud():
+    from src.lifecycle import size_at_age
+    sim = Simulation()
+    sizes = []
+    for age in (0., 180., 359., 360., 9999.):
+        sim.squid.age_seconds = age
+        sim._create_ink_cloud()
+        sizes.append(sim.ink_clouds[-1]['size'])
+    assert sizes[0] == size_at_age(0., sim.lifecycle_config) < sizes[1] < sizes[2] < 1.
+    assert sizes[3:] == [1., 1.]

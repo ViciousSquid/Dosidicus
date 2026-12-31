@@ -173,9 +173,13 @@ def assert_newborn(test, parent_uuid, innate_pair, innate_value,
         value = brain.weights[innate_pair]
         test.assertTrue(abs(value - innate_value) < 1e-9
                         or abs(value - parent_value) <= 0.1 + 1e-9, value)
-        inherited = [e for e in brain.ledger._recent if e.mechanism == 'inheritance']
+        inherited = squid.lineage['inherited']
         test.assertTrue(inherited, "a hatchling inherits half its parent's weights")
-        test.assertTrue(all(e.detail['parent'] == parent_name for e in inherited))
+        test.assertTrue(all(gene['parent'] == parent_name for gene in inherited))
+        # The brain records the ones that changed it: none, now and then, when
+        # every weight handed down is the one a newborn has anyway.
+        changed = [e for e in brain.ledger._recent if e.mechanism == 'inheritance']
+        test.assertTrue(all(e.detail['parent'] == parent_name for e in changed))
     # The grown neuron and its learned synapse are gone: no grown neuron is
     # ever inherited.
     test.assertNotIn('parent_grown_neuron', brain.neuron_positions)
@@ -398,7 +402,263 @@ class NeglectTests(unittest.TestCase):
         self.assertEqual(recorder.messages, ["Squid is hatching!"])
 
 
+class EggGrowingTests(unittest.TestCase):
+
+    def test_4a_a_dead_parents_egg_grows_into_the_very_egg_that_hatches(self):
+        from PyQt5 import QtCore
+        from src.lifecycle import EGG_STEPS
+        from src.splash_screen import egg_box
+        WINDOW.start_new_game()
+        WINDOW.splash.hide()
+        logic, view = WINDOW.tamagotchi_logic, WINDOW.user_interface.view
+        self.assertTrue(logic.record_reproduction("visit4-mate", VISITOR_UUID, "Mate"))
+        item = logic.egg_item
+        laid = view.viewportTransform().mapRect(
+            item.mapRectToScene(QtCore.QRectF(egg_box(item.pixmap()))))
+        laid.translate(QtCore.QPointF(view.viewport().mapTo(WINDOW, QtCore.QPoint(0, 0))))
+
+        logic._grow_egg()                   # its parent lives: another save's timer
+        self.assertIsNone(getattr(logic, '_egg_growing', None))
+        self.assertTrue(item.isVisible())
+        with mock.patch.object(type(logic.squid.lifecycle), 'is_dead', True):
+            logic._grow_egg()
+        growing = logic._egg_growing
+        self.addCleanup(logic._remove_egg_item)
+        growing.growing.stop()
+        self.assertFalse(item.isVisible())
+        cover = MAIN.SplashScreen(WINDOW)
+        self.addCleanup(cover.deleteLater)
+        there = QtCore.QRectF(cover.egg_place(cover.frames[0], WINDOW))
+        # Five steps, each as far as the last, from the laid egg to the
+        # hatching one: larger every time, and nearer.
+        self.assertEqual(EGG_STEPS, 5)
+        for step in range(1, EGG_STEPS + 1):
+            rect, share = growing.egg_rect(), step / EGG_STEPS
+            self.assertAlmostEqual(rect.height(), laid.height()
+                                   + (there.height() - laid.height()) * share, delta=1)
+            middle = laid.center() + (there.center() - laid.center()) * share
+            self.assertLess((rect.center() - middle).manhattanLength(), 1)
+            if step < EGG_STEPS:
+                growing.grow_to(step + 1)
+        self.assertEqual(growing.egg_rect(), there)
+        # And it ends as the first picture of the hatching, pixel for pixel.
+        def pixels(widget):
+            return widget.grab().toImage().convertToFormat(QtGui.QImage.Format_RGB32)
+        self.assertEqual(pixels(growing), pixels(cover))
+        # A window resized on the way is followed.
+        size = WINDOW.size()
+        self.addCleanup(WINDOW.resize, size)
+        WINDOW.resize(size.width() + 60, size.height() + 40)
+        growing.eventFilter(WINDOW, QtGui.QResizeEvent(WINDOW.size(), size))
+        self.assertEqual(growing.rect(), WINDOW.rect())
+        logic._remove_egg_item()
+        self.assertIsNone(logic._egg_growing)
+
+
+class EggStepTests(unittest.TestCase):
+
+    def test_4a_the_egg_stands_still_between_its_steps(self):
+        """The game is retro and moves once a second: nothing glides."""
+        from PyQt5 import QtCore, QtTest
+        from src.splash_screen import EggGrowing, SplashScreen
+        growing = EggGrowing(WINDOW, SplashScreen.load_frame(1), QtCore.QRectF(20, 200, 20, 26))
+        self.addCleanup(growing.end)
+        seen, clock = [], QtCore.QElapsedTimer()
+        clock.start()
+        while clock.elapsed() < 2600:
+            rect = growing.egg_rect()
+            if not seen or seen[-1] != rect:
+                seen.append(rect)
+            QtTest.QTest.qWait(20)
+        self.assertEqual(len(seen), 3)          # at 0, 1 and 2 seconds
+
+    def test_4a_a_busy_computer_does_not_make_the_egg_late(self):
+        from PyQt5 import QtCore, QtTest
+        from src.splash_screen import EggGrowing, SplashScreen
+        growing = EggGrowing(WINDOW, SplashScreen.load_frame(1), QtCore.QRectF(20, 200, 20, 26))
+        self.addCleanup(growing.end)
+        self.assertAlmostEqual(growing.share, .2)
+        QtCore.QThread.msleep(2300)
+        QtTest.QTest.qWait(50)
+        self.assertAlmostEqual(growing.share, .6)
+
+
+class NoInkBesideAnEggTests(unittest.TestCase):
+
+    def clouds(self):
+        return [item for item in WINDOW.user_interface.scene.items()
+                if isinstance(item.graphicsEffect(), QtWidgets.QGraphicsOpacityEffect)
+                and isinstance(item, QtWidgets.QGraphicsPixmapItem)]
+
+    def test_4a_nobody_inks_while_an_egg_is_on_the_screen(self):
+        from types import SimpleNamespace
+        from PyQt5 import QtTest
+        WINDOW._begin_new_life(after_death=True)
+        logic, squid = WINDOW.tamagotchi_logic, WINDOW.squid
+        self.assertTrue(logic.egg_on_screen())                  # hatching
+        self.assertFalse(logic.create_ink_cloud())
+        WINDOW.splash.end_animation()
+        self.assertFalse(logic.egg_on_screen())
+        self.assertTrue(logic.create_ink_cloud())               # hatched: it can
+        self.assertEqual(len(self.clouds()), 1)
+        for _ in range(14):                                     # a great deal of it
+            logic.create_ink_cloud()
+        self.assertEqual(len(self.clouds()), 15)
+
+        self.assertTrue(logic.record_reproduction("ink-mate", VISITOR_UUID, "Mate"))
+        QtTest.QTest.qWait(900)
+        self.assertEqual(self.clouds(), [])                     # and what was there went
+        self.assertEqual(logic._ink_fading, [])
+        inked = squid.statistics.ink_clouds_created
+        logic.initial_startle_allowed = True
+        with mock.patch("random.random", return_value=0.0):
+            logic.startle_squid(source="incoming_rock")
+            squid.is_sleeping = True
+            squid.startle_awake()
+        logic.ink_visitor(SimpleNamespace(x=100., y=100.))
+        logic.neuron_output_monitor._handle_ink_cloud('act_ink', 100., squid)
+        self.assertEqual(self.clouds(), [])
+        self.assertEqual(squid.statistics.ink_clouds_created, inked)
+        self.assertNotEqual(squid.status, "inking")
+
+        squid.lifecycle.die("starved")                          # growing
+        self.assertFalse(logic.create_ink_cloud())
+        logic._remove_egg_item()
+
+
+class SmallInkTests(unittest.TestCase):
+
+    def test_4a_a_squid_still_growing_makes_a_small_ink_cloud(self):
+        from src.lifecycle import size_at_age
+        WINDOW._begin_new_life(after_death=True)
+        WINDOW.splash.end_animation()
+        logic, squid = WINDOW.tamagotchi_logic, WINDOW.squid
+
+        def cloud_at(age):
+            with mock.patch.object(squid.statistics, 'get_total_age_seconds', return_value=age):
+                self.assertTrue(logic.create_ink_cloud())
+            item = logic._ink_fading[-1][0]
+            middle = item.sceneBoundingRect().center()
+            self.assertAlmostEqual(middle.x(), squid.squid_x + squid.squid_width / 2, delta=2)
+            self.assertAlmostEqual(middle.y(), squid.squid_y + squid.squid_height / 2, delta=2)
+            return item.pixmap().width()
+        newborn, half, nearly, grown, old = map(cloud_at, (0, 180, 359, 360, 99999))
+        self.assertLess(newborn, half)
+        self.assertLess(half, nearly)
+        self.assertLessEqual(nearly, grown)
+        self.assertEqual(grown, old)
+        self.assertAlmostEqual(newborn / grown, size_at_age(0, logic.lifecycle_config), delta=0.02)
+
+
+class CleaningTests(unittest.TestCase):
+
+    def setUp(self):
+        WINDOW._begin_new_life(after_death=True)
+        WINDOW.splash.end_animation()
+        self.logic, self.ui = WINDOW.tamagotchi_logic, WINDOW.user_interface
+
+    def poops(self):
+        from src.ui import ResizablePixmapItem
+        return [item for item in self.ui.scene.items()
+                if isinstance(item, ResizablePixmapItem) and not item.filename]
+
+    def clean(self):
+        logic = self.logic
+        logic.last_clean_time = 0
+        logic.clean_environment()
+        logic.cleaning_timer.stop()
+        while logic.cleaning_line.scene() is not None:
+            logic.update_cleaning()
+
+    def test_4a_a_clean_reaches_the_left_wall_whatever_the_window(self):
+        for width in (900, 1000, 1200, 1280, 1344, 1440, 1920):
+            with self.subTest(width=width), \
+                    mock.patch.object(self.ui, 'window_width', width), \
+                    mock.patch.object(self.logic, 'max_poop', 999):
+                for x in range(50, width - 60, 20):
+                    self.logic.spawn_poop(x, 300)
+                self.logic.spawn_food()
+                self.logic.food_items[0].setPos(55, 300)
+                self.clean()
+                self.assertEqual(self.poops(), [])
+                self.assertEqual((self.logic.poop_items, self.logic.food_items), ([], []))
+
+    def test_4a_poop_from_a_saved_game_can_be_cleaned(self):
+        for before_3_5_1 in (False, True):
+            with self.subTest(before_3_5_1=before_3_5_1):
+                self.logic.spawn_poop(300, 300)
+                self.logic.spawn_poop(500, 300)
+                places = sorted(item.x() for item in self.logic.poop_items)
+                saved = self.ui.get_decorations_data()
+                if before_3_5_1:
+                    for each in saved:
+                        self.assertEqual(each.pop('category', None),
+                                         None if each['filename'] else 'poop')
+                for _ in range(2):          # a second load does not double them
+                    self.ui.load_decorations_data(saved)
+                    self.assertEqual(sorted(item.x() for item in self.logic.poop_items), places)
+                    self.assertCountEqual(self.poops(), self.logic.poop_items)
+                self.clean()
+                self.assertEqual(self.poops(), [])
+
+    def test_4a_somebodys_own_picture_of_a_poop_stays(self):
+        from src.ui import ResizablePixmapItem
+        picture = QtGui.QPixmap(40, 40)
+        picture.fill(QtGui.QColor('red'))
+        self.ui.scene.addItem(ResizablePixmapItem(picture, 'my_poop.png'))
+        self.ui.load_decorations_data(self.ui.get_decorations_data())
+        self.assertEqual(self.logic.poop_items, [])
+        self.clean()
+        kept, = [item for item in self.ui.scene.items()
+                 if getattr(item, 'filename', None) == 'my_poop.png']
+        self.assertEqual(kept.pixmap().toImage().pixelColor(5, 5), QtGui.QColor('red'))
+        self.ui.scene.removeItem(kept)
+
+    def test_4a_a_saved_game_loaded_from_its_file_can_be_cleaned(self):
+        from src.ui import ResizablePixmapItem
+        plant = next(os.path.join("images/decoration", name)
+                     for name in sorted(os.listdir("images/decoration")) if 'plant' in name)
+        self.ui.scene.addItem(ResizablePixmapItem(QtGui.QPixmap(plant), plant))
+        self.logic.spawn_poop(400, 300)
+        self.logic.save_game()
+        self.logic.load_game()
+        self.assertEqual(len(self.logic.poop_items), 1)
+        self.clean()
+        self.assertEqual(self.poops(), [])
+        self.assertIn(plant, [getattr(item, 'filename', None)      # that is no poop
+                              for item in self.ui.scene.items()])
+
+
 class SceneClearingTests(unittest.TestCase):
+
+    def test_4a_a_newborns_tank_keeps_its_buttons_and_its_walls(self):
+        ui = WINDOW.user_interface
+        WINDOW._begin_new_life(after_death=True)
+        for item in [proxy for _button, proxy in ui.action_buttons] + [
+                ui.rect_item, ui.cleanliness_overlay, ui.points_label]:
+            self.assertIs(item.scene(), ui.scene)
+            self.assertTrue(item.isVisible())
+
+    def test_4a_a_hatchling_stays_in_its_egg_and_appears_where_it_was(self):
+        WINDOW._begin_new_life(after_death=True)
+        squid, logic = WINDOW.squid, WINDOW.tamagotchi_logic
+        before = (squid.squid_x, squid.squid_y, squid.hunger)
+        with mock.patch.object(logic, 'run_decision_engine') as decide:
+            for _ in range(5):
+                logic.update_simulation()
+            decide.assert_not_called()
+        self.assertEqual((squid.squid_x, squid.squid_y, squid.hunger), before)
+
+        splash, view = WINDOW.splash, WINDOW.user_interface.view
+        egg = splash.egg_place(splash.frames[0], WINDOW).center()
+        splash.end_animation()
+        self.assertFalse(squid.in_egg)
+        there = view.viewport().mapTo(WINDOW, view.mapFromScene(
+            squid.squid_x + squid.squid_width / 2, squid.squid_y + squid.squid_height / 2))
+        self.assertLessEqual((there - egg).manhattanLength(), 3)
+        with mock.patch.object(logic, 'run_decision_engine') as decide:
+            logic.update_simulation()
+            decide.assert_called_once()
 
     def test_4b_a_new_life_never_removes_a_child_item_on_its_own(self):
         """Removing a child item handed it back to Python while its parent

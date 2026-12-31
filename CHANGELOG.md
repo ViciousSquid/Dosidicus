@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.5.1
+
+- **Squids grow up!**
+   - A squid hatches small and is full size after six minutes, a minute for each year
+   - A squid that is still growing makes a smaller ink cloud
+   - `hatchling_size` and `growing_seconds` in `config.ini` change this, or turn it off
+- **An egg hatches in one unbroken scene**
+   - When its parent dies the egg grows and moves to the middle, a step a second, and cracks there, and the hatchling appears in its shell
+   - No squid inks while an egg is on the screen
+- Sleep heals a fed, healthy squid a little, but never above 90 health
+- Fixed: the text of an achievement always fits in its pop-up
+- The Smoke Screen achievement has a cloud for its icon, not a heart
+- German is complete: 493 missing texts added, and a squid is now a "Kalmar"
+- Fixed: the FEED, CLEAN and MEDICINE buttons no longer disappear when a new squid hatches
+- Fixed: cleaning removes every poop, also at the left edge of the tank and in saved games, where some could never be cleaned
+- Fixed: a sleeping squid keeps its own size and colour
+- Fixed: a squid stops at its food instead of swimming past it at higher speeds
+- Fixed: a crash at startup when run from source with the newest PyQt5
+- Fixed: the game starts on Python 3.9 again
+- New example squid: Cuthbert
+- Updated squid facts
+
+Thanks to [Joshua-Anojulu](https://github.com/Joshua-Anojulu) for the growing, sleeping, food and Python 3.9 changes.
+
 ## 3.5.0
 
 Everything since 3.2.0.

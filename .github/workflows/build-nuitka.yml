@@ -40,7 +40,6 @@ on:
     paths:
       - ".github/workflows/build-nuitka.yml"
       - "tools/macos_debug.command"
-      - "tools/MACOS_DEBUG_README.txt"
       - "tools/build_macos_dmg.sh"
       - "tools/merge_macos_universal.py"
       - "tools/macos_smoke_test.sh"
@@ -289,7 +288,6 @@ jobs:
           codesign --verify --deep --strict --verbose=2 debug-release/Dosidicus.app
 
           cp tools/macos_debug.command "debug-release/Run Dosidicus Debug.command"
-          cp tools/MACOS_DEBUG_README.txt debug-release/README-DEBUG.txt
           chmod +x "debug-release/Run Dosidicus Debug.command"
           bash -n "debug-release/Run Dosidicus Debug.command"
 
@@ -298,7 +296,7 @@ jobs:
         run: |
           cd debug-release
           zip -r -y "../Dosidicus-${{ matrix.asset }}-debug.zip" \
-            Dosidicus.app "Run Dosidicus Debug.command" README-DEBUG.txt
+            Dosidicus.app "Run Dosidicus Debug.command"
           cd ..
           unzip -Z -1 "Dosidicus-${{ matrix.asset }}-debug.zip" | grep -Fxq "Run Dosidicus Debug.command"
           unzip -Z -1 "Dosidicus-${{ matrix.asset }}-debug.zip" | grep -Fxq "Dosidicus.app/Contents/MacOS/Dosidicus"

@@ -454,6 +454,7 @@ class DosidicusApp(App):
         else:
             self.tank.redraw()
             self.deco_layer.sync_physics()  # move carried/thrown rocks
+            self.deco_layer.opacity = self.sim.decorations_seen()
         self.stats.redraw()
         self.header.text = self._header_text()
 

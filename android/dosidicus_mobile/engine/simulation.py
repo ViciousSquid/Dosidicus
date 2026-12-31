@@ -448,10 +448,21 @@ class Simulation:
                        {"anxiety": 30, "happiness": -8}, importance=2.0,
                        related=["anxiety"])
 
+    @property
+    def egg_on_screen(self):
+        """True while there is an egg to see - laid, growing or hatching.
+        Nobody inks then (desktop: TamagotchiLogic.egg_on_screen)."""
+        return self.hatching or self.squid.lifecycle.egg is not None
+
     def _create_ink_cloud(self):
+        if self.egg_on_screen:
+            return
         squid = self.squid
+        # Still growing, it has less ink (src/lifecycle.py, as on desktop).
+        from src.lifecycle import size_at_age
         self.ink_clouds.append({"x": squid.x, "y": squid.y,
-                                "t": squid.brain.sim_time, "ttl": 3.0})
+                                "t": squid.brain.sim_time, "ttl": 3.0,
+                                "size": size_at_age(squid.age_seconds, self.lifecycle_config)})
         self.stats.on_ink_cloud()
         self.achievements.on_ink_cloud()
         squid.remember("behaviour", "ink_cloud", "Startled — released an ink cloud!",
@@ -660,7 +671,7 @@ class Simulation:
             # Inking is the visitor's own network's: every time its act_ink
             # fires - crosses its threshold - it inks; once per firing.
             firing = mind.brain.state.get('act_ink', 0) >= ACTION_THRESHOLDS['act_ink']
-            if firing and not v.get("inking"):
+            if firing and not v.get("inking") and not self.egg_on_screen:
                 self.ink_clouds.append({"x": v["x"], "y": v["y"], "t": now, "ttl": 3.0})
                 self.visitor_event = f"{v['name']} puffed an ink cloud!"
                 self.squid.curiosity = min(100.0, self.squid.curiosity + 3.0)
@@ -1168,6 +1179,7 @@ class Simulation:
         x, y = self.egg_position()
         if not squid.lifecycle.record_reproduction(mating_id, mate_uuid, mate_name, x, y):
             return False
+        self.ink_clouds = []
         from src.inheritance import gamete
         weights = getattr(squid.brain, 'weights', None)
         if isinstance(weights, dict) and weights:
@@ -1231,9 +1243,23 @@ class Simulation:
 
     def _after_death(self, dt):
         self._death_t += dt
-        if self._death_t >= self.HATCH_DELAY:
+        from src.lifecycle import EGG_HATCHES_AFTER
+        # A tick's sum can fall a hair short of a whole second.
+        delay = EGG_HATCHES_AFTER if self.squid.lifecycle.egg else self.HATCH_DELAY
+        if self._death_t >= delay - 1e-6:
             self.continue_after_death()
         return self.last_status
+
+    def egg_growth(self):
+        """How far a dead parent's egg has grown into the one that hatches."""
+        from src.lifecycle import egg_growth
+        lifecycle = self.squid.lifecycle
+        return egg_growth(self._death_t) if lifecycle.is_dead and lifecycle.egg else 0.0
+
+    def decorations_seen(self):
+        """How much of the decorations shows, 0 to 1. They are drawn over the
+        tank, and an egg growing or hatching has it to itself."""
+        return 0.0 if self.hatching else 1.0 - self.egg_growth()
 
     def continue_after_death(self):
         """What follows a death: the parent's egg hatches, or - with no egg -

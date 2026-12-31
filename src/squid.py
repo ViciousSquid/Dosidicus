@@ -912,8 +912,7 @@ class Squid:
         self.startled_transition = True
         self.startled_transition_frames = 5  # Show startled animation for 5 frames
 
-        if random.random() < 0.25:
-            self.tamagotchi_logic.create_ink_cloud()          # spawns the cloud
+        if random.random() < 0.25 and self.tamagotchi_logic.create_ink_cloud() is not False:
             self.current_speed = self.base_speed * 2          # double speed
             self.status = "fleeing from ink cloud"
 

@@ -114,7 +114,10 @@ class Squid:
         self.hunger += hunger_rate * dt
         self.cleanliness -= 0.32 * dt
         if self.is_sleeping:
-            self.sleepiness -= 5.0 * dt
+            from src.lifecycle import heal_in_sleep
+            rested = min(self.sleepiness, 5.0 * dt)
+            self.sleepiness -= rested
+            heal_in_sleep(self, rested)
             self.happiness += 0.25 * dt
         else:
             self.sleepiness += energy_rate * dt

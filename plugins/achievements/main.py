@@ -38,7 +38,14 @@ from .achievements_data import (
 from src import localisation 
 
 # Assign the core translation function 't' from the imported module
-_t = localisation.loc
+from translations.en import translations as _ENGLISH
+
+
+def _t(key, default=None, **kwargs):
+    """In the player's language; in English where that has no words for it -
+    a German player was shown the keys themselves."""
+    return localisation.loc(key, _ENGLISH.get(key, default), **kwargs)
+
 
 # =============================================================================
 # PLUGIN METADATA - Required by PluginManager
@@ -59,6 +66,24 @@ localisation.CURRENT_LANGUAGE = LANGUAGE
 # UI COMPONENTS
 # =============================================================================
 
+def _icon_label(icon: str, size: int, colour: str) -> QtWidgets.QLabel:
+    """An achievement's icon: an emoji, or a black shape from images/ shown in
+    this colour, as wide as `size`."""
+    if not icon.endswith('.png'):
+        return QtWidgets.QLabel(icon)
+    label = QtWidgets.QLabel()
+    shape = QtGui.QPixmap(os.path.join('images', icon))
+    if not shape.isNull():
+        shape = shape.scaled(size, size, QtCore.Qt.KeepAspectRatio,
+                             QtCore.Qt.SmoothTransformation)
+        painter = QtGui.QPainter(shape)
+        painter.setCompositionMode(QtGui.QPainter.CompositionMode_SourceIn)
+        painter.fillRect(shape.rect(), QtGui.QColor(colour))
+        painter.end()
+        label.setPixmap(shape)
+    return label
+
+
 class AchievementNotification(QtWidgets.QWidget):
     """Toast notification for achievement unlocks - LARGER VERSION with description"""
 
@@ -76,11 +101,7 @@ class AchievementNotification(QtWidgets.QWidget):
         )
         self.setAttribute(QtCore.Qt.WA_TranslucentBackground)
         
-        # LARGER toast to fit description - increased height significantly
-        self.setFixedSize(DisplayScaling.scale(520), DisplayScaling.scale(160))
-
         container = QtWidgets.QFrame(self)
-        container.setFixedSize(DisplayScaling.scale(490), DisplayScaling.scale(145))
         container.move(DisplayScaling.scale(15), DisplayScaling.scale(7))
 
         # Simple dark rectangle background
@@ -103,7 +124,7 @@ class AchievementNotification(QtWidgets.QWidget):
         layout.setSpacing(DisplayScaling.scale(14))
 
         # Icon - larger
-        icon_label = QtWidgets.QLabel(self.achievement.icon)
+        icon_label = _icon_label(self.achievement.icon, DisplayScaling.scale(76), 'white')
         icon_label.setStyleSheet(f"""
             font-size: {DisplayScaling.font_size(52)}px; 
             background: transparent; 
@@ -116,6 +137,7 @@ class AchievementNotification(QtWidgets.QWidget):
         # Text section
         text_layout = QtWidgets.QVBoxLayout()
         text_layout.setSpacing(DisplayScaling.scale(4))
+        text_layout.addStretch()
 
         # Header "Achievement Unlocked!"
         header = QtWidgets.QLabel(_t("ui_achievement_unlocked"))
@@ -135,6 +157,7 @@ class AchievementNotification(QtWidgets.QWidget):
             font-weight: bold; 
             background: transparent;
         """)
+        name_label.setWordWrap(True)
         text_layout.addWidget(name_label)
 
         # Achievement DESCRIPTION - Translated
@@ -145,7 +168,6 @@ class AchievementNotification(QtWidgets.QWidget):
             background: transparent;
         """)
         desc_label.setWordWrap(True)
-        desc_label.setMaximumWidth(DisplayScaling.scale(320))
         text_layout.addWidget(desc_label)
 
         # Points earned
@@ -157,9 +179,19 @@ class AchievementNotification(QtWidgets.QWidget):
             background: transparent;
         """)
         text_layout.addWidget(points_label)
+        text_layout.addStretch()
 
-        layout.addLayout(text_layout)
-        layout.addStretch()
+        layout.addLayout(text_layout, 1)
+
+        # As tall as its words need, and as wide as the longest of them, in any
+        # language and font: at a fixed size they were cut off.
+        for label in (header, name_label, desc_label, points_label):
+            label.ensurePolished()
+        layout.activate()
+        width = max(DisplayScaling.scale(490), layout.totalMinimumSize().width())
+        height = max(DisplayScaling.scale(145), layout.totalHeightForWidth(width))
+        container.setFixedSize(width, height)
+        self.setFixedSize(width + DisplayScaling.scale(30), height + DisplayScaling.scale(15))
 
     def _setup_animation(self):
         self.opacity_effect = QtWidgets.QGraphicsOpacityEffect(self)
@@ -275,7 +307,7 @@ class AchievementsWindow(QtWidgets.QDialog):
         layout = QtWidgets.QHBoxLayout(card)
 
         # Icon styling - remains largely the same, but will appear clearer on the lighter background.
-        icon = QtWidgets.QLabel(ach.icon if unlocked else "🔒")
+        icon = _icon_label(ach.icon if unlocked else "🔒", DisplayScaling.scale(38), 'black')
         icon.setStyleSheet(f"font-size: {DisplayScaling.font_size(28)}px;")
         icon.setFixedWidth(DisplayScaling.scale(50))
         layout.addWidget(icon)

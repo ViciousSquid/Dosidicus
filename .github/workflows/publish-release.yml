@@ -3,8 +3,9 @@ name: Publish a release from this run's artifacts
 # The last step of a release, shared by "Build (Nuitka)" (run by hand) and
 # "Release all platforms": every artifact the run built - Windows x64 and
 # ARM64, the macOS apps and DMGs, Linux and the signed Android APK - is
-# checked to be there exactly once, checksummed, uploaded to a draft release,
-# compared with what was uploaded, and only then published.
+# checked to be there exactly once. The five downloads are checksummed,
+# uploaded to a draft release with its notes, compared with what was
+# uploaded, and only then published.
 
 on:
   workflow_call:
@@ -18,6 +19,10 @@ on:
       prerelease:
         type: string
         required: true
+      draft:
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -32,6 +37,7 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag }}
       RELEASE_VERSION: ${{ inputs.version }}
       IS_PRERELEASE: ${{ inputs.prerelease }}
+      STAY_DRAFT: ${{ inputs.draft }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,14 +52,26 @@ jobs:
           merge-multiple: true
       - name: Require every platform and architecture and write checksums
         run: python tools/release_support.py collect --source artifacts --target release-assets --version "$RELEASE_VERSION"
+      - name: Write the release notes
+        run: |
+          # Used only if CHANGELOG.md has no part for this version.
+          gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$RELEASE_TAG" \
+            -f target_commitish="$GITHUB_SHA" --jq .body > generated.md
+          python tools/release_support.py notes --version "$RELEASE_VERSION" \
+            --source release-assets --otherwise generated.md --target notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
       - name: Stage a draft release at the exact source commit
         run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::There is already a release or a draft for $RELEASE_TAG. Publish or delete it, then re-run this job."
+            exit 1
+          fi
           if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
             test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
           fi
           gh release create "$RELEASE_TAG" release-assets/* \
             --target "$GITHUB_SHA" --title "Dosidicus $RELEASE_TAG" \
-            --generate-notes --draft --prerelease="$IS_PRERELEASE"
+            --notes-file notes.md --draft --prerelease="$IS_PRERELEASE"
       - name: Verify uploaded assets before publishing
         run: |
           gh release view "$RELEASE_TAG" --json assets > uploaded-assets.json
@@ -65,5 +83,9 @@ jobs:
           if actual != expected:
               raise SystemExit('Uploaded assets do not match; the release remains a draft')
           PY
+          if [ "$STAY_DRAFT" = "true" ]; then
+            echo "Draft: $(gh release view "$RELEASE_TAG" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh release edit "$RELEASE_TAG" --draft=false --prerelease="$IS_PRERELEASE"
           echo "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"

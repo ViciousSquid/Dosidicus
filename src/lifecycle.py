@@ -122,6 +122,54 @@ def size_at_age(age_seconds: float, config: Optional[Dict[str, Any]] = None) -> 
     return hatched + (1.0 - hatched) * age_seconds / growing
 
 
+#: Wounds heal in sleep, a little: a night's sleep, from exhausted to awake,
+#: mends about 3 health where a lost fight costs 8, and no amount of sleep
+#: mends a squid above HEAL_CEILING. So an injury is not a step towards death
+#: that can never be taken back, and it is not slept off either.
+HEAL_PER_SLEEPINESS = 0.04
+HEAL_CEILING = 90.0
+#: The hunger from which a sleeping squid is too hungry to mend.
+HEAL_BELOW_HUNGER = 70.0
+
+
+def heal_in_sleep(squid, rested: float) -> float:
+    """Mend a sleeping squid by the sleepiness it has just lost, if it is fed
+    and well. Returns how much. Desktop and mobile share it.
+
+    A parent, which no longer eats, does not mend: that is what it is to be
+    one.
+    """
+    if not getattr(squid, 'is_sleeping', False) or getattr(squid, 'is_sick', False):
+        return 0.0
+    if not getattr(getattr(squid, 'lifecycle', None), 'can_eat', True):
+        return 0.0
+    health = float(getattr(squid, 'health', 100.0) or 0.0)
+    if (not 0.0 < health < HEAL_CEILING
+            or float(getattr(squid, 'hunger', 0.0) or 0.0) >= HEAL_BELOW_HUNGER):
+        return 0.0
+    mended = min(HEAL_CEILING, health + HEAL_PER_SLEEPINESS * max(0.0, float(rested))) - health
+    squid.health = health + mended
+    return mended
+
+
+#: After its parent dies an egg becomes the egg that hatches: once a second,
+#: at the pace of everything else in the tank, it jumps a step larger and
+#: nearer to the size and place of the egg a new game opens with. A second
+#: after the last step the hatching starts.
+EGG_STEPS = 5
+EGG_STEP_SECONDS = 1.0
+EGG_HATCHES_AFTER = (EGG_STEPS + 1) * EGG_STEP_SECONDS
+
+
+def egg_growth(seconds_since_death: float) -> float:
+    """How far a dead parent's egg has come towards hatching: 0 as it was
+    laid, 1 the size of the hatching egg and in its place, and between them
+    only whole steps."""
+    # The sum of many small ticks can fall a hair short of a whole second.
+    step = int(seconds_since_death / EGG_STEP_SECONDS + 1e-6)
+    return max(0, min(EGG_STEPS, step)) / EGG_STEPS
+
+
 def is_valid_mating_id(value: Any) -> bool:
     return isinstance(value, str) and bool(_ID_RE.match(value))
 

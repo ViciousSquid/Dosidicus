@@ -1,16 +1,27 @@
-name: Release all platforms
+name: Release all platforms (Windows, macOS, Linux, Android)
+
+# One button for a release. Run workflow builds the game for Windows x64 and
+# ARM64, macOS (one DMG for Apple Silicon and Intel), Linux and Android,
+# starts or checks each build, and creates the GitHub release with all five
+# downloads. The version comes from the `version` file and the notes from its
+# part of CHANGELOG.md, so both are set before running it.
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "New release tag, e.g. v3.1.3 or v3.1.3-canary.1"
+        description: "Release tag, e.g. v3.5.1. Blank: the version in the version file"
         type: string
-        required: true
+        required: false
+        default: ""
       prerelease:
-        description: "Publish as a prerelease"
+        description: "Mark it as a prerelease"
         type: boolean
-        default: true
+        default: false
+      draft:
+        description: "Leave it as a draft, to look at before it is public"
+        type: boolean
+        default: false
   push:
     tags:
       - 'v[0-9]*'
@@ -41,30 +52,20 @@ jobs:
       - name: Validate tag and Android signing prerequisites
         id: release
         env:
-          REQUESTED_TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
           REQUESTED_PRERELEASE: ${{ inputs.prerelease }}
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
         run: |
-          python - <<'PY'
-          import os, subprocess
-          from pathlib import Path
-          from tools.release_support import validate_version
-          tag = os.environ['REQUESTED_TAG']
-          if not tag.startswith('v'):
-              raise SystemExit('Release tags must start with v')
-          version = tag[1:]
-          validate_version(version)
-          existing = subprocess.run(['git', 'rev-parse', '--verify', f'refs/tags/{tag}^{{commit}}'], capture_output=True, text=True)
-          if existing.returncode == 0 and existing.stdout.strip() != os.environ['GITHUB_SHA']:
-              raise SystemExit('This tag already points to a different commit')
-          for name in ('ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD'):
-              if not os.environ.get(name):
-                  raise SystemExit(f'Configure repository secret {name} before releasing. No unsigned APK will be published.')
-          prerelease = os.environ.get('REQUESTED_PRERELEASE') == 'true' or '-' in version
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'tag={tag}\nversion={version}\nprerelease={str(prerelease).lower()}\n')
-          PY
+          python tools/release_support.py plan-release > plan.txt
+          cat plan.txt
+          TAG="$(sed -n 's/^tag=//p' plan.txt)"
+          # Before the builds, not after them.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG is already released. Put the new version in the version file first."
+            exit 1
+          fi
+          cat plan.txt >> "$GITHUB_OUTPUT"
 
   desktop:
     name: Windows x64, macOS Intel/Apple Silicon and Linux
@@ -108,3 +109,4 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
       version: ${{ needs.prepare.outputs.version }}
       prerelease: ${{ needs.prepare.outputs.prerelease }}
+      draft: ${{ inputs.draft || false }}

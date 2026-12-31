@@ -77,6 +77,10 @@ def _load_inverted(name):
         return _load(name)
 
 
+#: How much of egg.png's height is egg; the hatching frames are cropped to it.
+EGG_SHARE = 87 / 92
+
+
 class TankView(Widget):
     def __init__(self, simulation=None, on_drop_food=None, **kwargs):
         super().__init__(**kwargs)
@@ -187,6 +191,45 @@ class TankView(Widget):
             Color(1, 1, 1, 1)
             Rectangle(texture=tex, pos=(cx - width / 2, cy - height / 2), size=(width, height))
 
+    def _draw_water(self, alpha=1.0):
+        # Water: simple vertical gradient via two bands.
+        if alpha >= 1.0:
+            bands = (((0.05, 0.20, 0.34), 0.0, 1.0), ((0.07, 0.28, 0.45), 0.0, 0.5),
+                     ((0.55, 0.47, 0.30), 0.0, 0.06))       # the sandy floor
+        else:       # over the tank: side by side, or the lower ones would build up
+            bands = (((0.05, 0.20, 0.34), 0.5, 1.0), ((0.07, 0.28, 0.45), 0.06, 0.5),
+                     ((0.55, 0.47, 0.30), 0.0, 0.06))
+        for colour, low, high in bands:
+            Color(*colour, alpha)
+            Rectangle(pos=(self.x, self.y + self.height * low),
+                      size=(self.width, self.height * (high - low)))
+
+    def _draw_hatching_egg(self, tex, growth=1.0, laid=None):
+        """The egg that hatches, in the middle of the tank on a lit backdrop.
+
+        With growth below 1 it is a dead parent's egg on its way there from
+        where it was laid: `laid` is that egg's (middle x, middle y, height).
+        """
+        eh = self.height * 0.42
+        cx = self.x + self.width * 0.5
+        cy = self.y + self.height * 0.52
+        if laid is not None:
+            cx = laid[0] + (cx - laid[0]) * growth
+            cy = laid[1] + (cy - laid[1]) * growth
+            eh = laid[2] + (eh - laid[2]) * growth
+        ew = eh * (tex.width / tex.height) if tex.height else eh * 0.75
+        Color(0.94, 0.95, 0.90, 0.9 * growth)   # soft lit backdrop for contrast
+        Ellipse(pos=(cx - ew * 0.7, cy - eh * 0.62), size=(ew * 1.4, eh * 1.24))
+        # The hatching egg's shell is only its lines, lit from behind; the laid
+        # one's is solid, and stays so until the backdrop is there.
+        shell = self._tex.get("egg")
+        if growth < 1.0 and shell:
+            Color(1, 1, 1, 1.0 - growth ** 3)
+            Rectangle(texture=shell, pos=(cx - ew / 2 / EGG_SHARE, cy - eh / 2 / EGG_SHARE),
+                      size=(ew / EGG_SHARE, eh / EGG_SHARE))
+        Color(1, 1, 1, 1)
+        Rectangle(texture=tex, pos=(cx - ew / 2, cy - eh / 2), size=(ew, eh))
+
     def _draw_squid(self, squid, squid_w, squid_h, icon_sz):
         """The resident: sprite, tint, name tag and mental-state icon."""
         # Squid sprite (aspect-correct; swim frames swap once per second).
@@ -249,28 +292,13 @@ class TankView(Widget):
         sim = self.sim
         squid = sim.squid
         with self.canvas:
-            # Water: simple vertical gradient via two bands.
-            Color(0.05, 0.20, 0.34, 1)
-            Rectangle(pos=self.pos, size=(self.width, self.height))
-            Color(0.07, 0.28, 0.45, 1)
-            Rectangle(pos=self.pos, size=(self.width, self.height * 0.5))
-            # Sandy floor.
-            Color(0.55, 0.47, 0.30, 1)
-            Rectangle(pos=self.pos, size=(self.width, self.height * 0.06))
+            self._draw_water()
 
             # Hatching: show the egg animation (one frame/second) on a lit
             # backdrop, and skip drawing the squid until it emerges.
             if getattr(sim, "hatching", False) and self._egg_frames:
                 idx = min(len(self._egg_frames) - 1, int(getattr(sim, "hatch_t", 0)))
-                tex = self._egg_frames[idx]
-                eh = self.height * 0.42
-                ew = eh * (tex.width / tex.height) if tex.height else eh * 0.75
-                cx = self.x + self.width * 0.5
-                cy = self.y + self.height * 0.52
-                Color(0.94, 0.95, 0.90, 0.9)   # soft lit backdrop for contrast
-                Ellipse(pos=(cx - ew * 0.7, cy - eh * 0.62), size=(ew * 1.4, eh * 1.24))
-                Color(1, 1, 1, 1)
-                Rectangle(texture=tex, pos=(cx - ew / 2, cy - eh / 2), size=(ew, eh))
+                self._draw_hatching_egg(self._egg_frames[idx])
                 return
 
             # Sizes are proportional to the tank height (with DPI floors) so the
@@ -334,8 +362,10 @@ class TankView(Widget):
                 self._draw_name_chip(v.get("name", "visitor"), vx, vy - vis_h / 2, alpha=.9)
 
             # The egg a parent is keeping, on the floor where it was laid.
+            # Once the parent has died it grows into the egg that hatches.
             egg = getattr(getattr(squid, 'lifecycle', None), 'egg', None)
-            if egg and self._tex.get("egg"):
+            growth = sim.egg_growth() if egg and hasattr(sim, 'egg_growth') else 0.0
+            if egg and self._tex.get("egg") and not (growth and self._egg_frames):
                 ex, ey = self._map(egg.get("x", 0.), egg.get("y", 0.))
                 etex = self._tex["egg"]
                 eh = squid_h * 0.9
@@ -373,8 +403,8 @@ class TankView(Widget):
 
             # Ink clouds (drawn over the squid, fading out with age).
             now = sim.squid.brain.sim_time
-            ink_sz = squid_w * 1.9
             for c in sim.ink_clouds:
+                ink_sz = squid_w * 1.9 * c.get("size", 1.0)
                 age = now - c["t"]
                 alpha = max(0.0, 1.0 - age / c.get("ttl", 3.0))
                 ix, iy = self._map(c["x"], c["y"])
@@ -395,3 +425,11 @@ class TankView(Widget):
                 Rectangle(pos=(lx, self.y), size=(self.width - (lx - self.x), self.height))
                 Color(0.75, 0.95, 1.0, 0.9)
                 Rectangle(pos=(lx - bw / 2, self.y), size=(bw, self.height))
+
+            # A dead parent's egg grows into the one that hatches, in front of
+            # a tank that empties behind it, and ends as the hatching begins.
+            if growth and self._egg_frames:
+                self._draw_water(growth)
+                self._draw_hatching_egg(
+                    self._egg_frames[0], growth,
+                    (*self._map(egg.get("x", 0.), egg.get("y", 0.)), squid_h * 0.9 * EGG_SHARE))
