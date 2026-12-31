@@ -68,6 +68,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install buildozer==1.6.0 "Cython==0.29.37"
+          python tools/stable_build_tools.py
 
       - name: Test shared desktop and mobile engine
         env:
