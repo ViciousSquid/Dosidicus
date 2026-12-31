@@ -2920,28 +2920,28 @@ class TamagotchiLogic:
         new_x = self.user_interface.window_width - self.cleaning_progress
         self.cleaning_line.setLine(new_x, -500, new_x, self.user_interface.window_height + 500)
 
-        items_removed = False
-
-        # Remove poops and food that the line has passed
-        for poop_item in self.poop_items[:]:
-            if poop_item.scenePos().x() > new_x:
-                self.user_interface.scene.removeItem(poop_item)
-                self.poop_items.remove(poop_item)
-                items_removed = True
-
-        for food_item in self.food_items[:]:
-            if food_item.pos().x() > new_x:
-                self.remove_food(food_item) # This calls mark_scene_objects_dirty internally
-                items_removed = True
+        self._sweep_away(new_x)
 
         # Force an update of the scene
         self.user_interface.scene.update()
 
-        # Explicitly notify if we removed poop (food handled by remove_food)
-        if items_removed and hasattr(self.squid, 'mark_scene_objects_dirty'):
+    def _sweep_away(self, line_x=None):
+        """Remove the poops and food that the cleaning line has passed, or
+        with no line all there are."""
+        poop_removed = False
+        for poop_item in self.poop_items[:]:
+            if line_x is None or poop_item.scenePos().x() > line_x:
+                if poop_item.scene() is not None:       # not deleted by hand
+                    self.user_interface.scene.removeItem(poop_item)
+                self.poop_items.remove(poop_item)
+                poop_removed = True
+
+        for food_item in self.food_items[:]:
+            if line_x is None or food_item.pos().x() > line_x:
+                self.remove_food(food_item) # This calls mark_scene_objects_dirty internally
+
+        if poop_removed and hasattr(self.squid, 'mark_scene_objects_dirty'):
             self.squid.mark_scene_objects_dirty()
-
-
 
     def finish_cleaning(self):
         # 1. remove the cleaning line (existing)
@@ -2954,6 +2954,9 @@ class TamagotchiLogic:
                 poops_removed += 1
         if poops_removed:
             self.statistics_window.award(25 * poops_removed)   # 25 per poop
+        # The line leaves the tank in the middle of a step: what lies between
+        # its last place and the left edge goes too.
+        self._sweep_away()
 
         # 3. rest unchanged …
         if self.squid:
@@ -3123,6 +3126,13 @@ class TamagotchiLogic:
                 self.squid.mark_scene_objects_dirty()
             return True
         return False
+
+    def restore_poop(self, pos):
+        """A poop from a saved game, where it lay: one that can be cleaned."""
+        poop_item = ResizablePixmapItem(self.squid.poop_images[0], category='poop')
+        poop_item.setPos(pos)
+        self.user_interface.scene.addItem(poop_item)
+        self.poop_items.append(poop_item)
 
     def animate_poops(self):
         if self.squid is not None:

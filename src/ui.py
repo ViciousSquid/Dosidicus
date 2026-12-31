@@ -2131,6 +2131,8 @@ class Ui:
                         'scale': scale,
                         'filename': filename
                     }
+                    if item.category == 'poop':
+                        decoration_dict['category'] = 'poop'
                     if item.is_headstone:
                         decoration_dict['deceased'] = item.deceased
                         decoration_dict.update(item.headstone)
@@ -2148,6 +2150,9 @@ class Ui:
         for item in list(self.scene.items()):
             if isinstance(item, ResizablePixmapItem):
                 self.scene.removeItem(item)
+        logic = getattr(self, 'tamagotchi_logic', None)
+        if logic is not None:
+            logic.poop_items.clear()        # they were among those just removed
         if hasattr(self, 'decoration_window'):
             self.decoration_window.decoration_items.clear()
         self.add_decorations_data(decorations_data)
@@ -2155,6 +2160,7 @@ class Ui:
     def add_decorations_data(self, decorations_data):
         """Put saved decorations into the tank, alongside what is there."""
         loaded_count = 0
+        logic = getattr(self, 'tamagotchi_logic', None)
         for decoration_dict in decorations_data or []:
             try:
                 pixmap_data = decoration_dict['pixmap_data']
@@ -2163,6 +2169,14 @@ class Ui:
                     QtCore.QByteArray(base64.b64decode(pixmap_data.encode('utf-8')))
                 )
                 filename = decoration_dict.get('filename', 'unknown')
+                # A poop is saved with the decorations, but is not one: loaded
+                # as one it could never be cleaned. Saves made before 3.5.1 do
+                # not say which it is, but it has no file name and is square.
+                if logic is not None and (
+                        decoration_dict.get('category') == 'poop'
+                        or filename is None and pixmap.width() == pixmap.height()):
+                    logic.restore_poop(QtCore.QPointF(*decoration_dict['pos']))
+                    continue
                 item = ResizablePixmapItem(pixmap, filename)
                 pos_tuple = decoration_dict['pos']
                 item.setPos(QtCore.QPointF(pos_tuple[0], pos_tuple[1]))

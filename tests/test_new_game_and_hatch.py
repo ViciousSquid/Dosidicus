@@ -550,6 +550,72 @@ class SmallInkTests(unittest.TestCase):
         self.assertAlmostEqual(newborn / grown, size_at_age(0, logic.lifecycle_config), delta=0.02)
 
 
+class CleaningTests(unittest.TestCase):
+
+    def setUp(self):
+        WINDOW._begin_new_life(after_death=True)
+        WINDOW.splash.end_animation()
+        self.logic, self.ui = WINDOW.tamagotchi_logic, WINDOW.user_interface
+
+    def poops(self):
+        from src.ui import ResizablePixmapItem
+        return [item for item in self.ui.scene.items()
+                if isinstance(item, ResizablePixmapItem) and not item.filename]
+
+    def clean(self):
+        logic = self.logic
+        logic.last_clean_time = 0
+        logic.clean_environment()
+        logic.cleaning_timer.stop()
+        while logic.cleaning_line.scene() is not None:
+            logic.update_cleaning()
+
+    def test_4a_a_clean_reaches_the_left_wall_whatever_the_window(self):
+        for width in (900, 1000, 1200, 1280, 1344, 1440, 1920):
+            with self.subTest(width=width), \
+                    mock.patch.object(self.ui, 'window_width', width), \
+                    mock.patch.object(self.logic, 'max_poop', 999):
+                for x in range(50, width - 60, 20):
+                    self.logic.spawn_poop(x, 300)
+                self.logic.spawn_food()
+                self.logic.food_items[0].setPos(55, 300)
+                self.clean()
+                self.assertEqual(self.poops(), [])
+                self.assertEqual((self.logic.poop_items, self.logic.food_items), ([], []))
+
+    def test_4a_poop_from_a_saved_game_can_be_cleaned(self):
+        for before_3_5_1 in (False, True):
+            with self.subTest(before_3_5_1=before_3_5_1):
+                self.logic.spawn_poop(300, 300)
+                self.logic.spawn_poop(500, 300)
+                places = sorted(item.x() for item in self.logic.poop_items)
+                saved = self.ui.get_decorations_data()
+                if before_3_5_1:
+                    for each in saved:
+                        self.assertEqual(each.pop('category', None),
+                                         None if each['filename'] else 'poop')
+                for _ in range(2):          # a second load does not double them
+                    self.ui.load_decorations_data(saved)
+                    self.assertEqual(sorted(item.x() for item in self.logic.poop_items), places)
+                    self.assertCountEqual(self.poops(), self.logic.poop_items)
+                self.clean()
+                self.assertEqual(self.poops(), [])
+
+    def test_4a_a_saved_game_loaded_from_its_file_can_be_cleaned(self):
+        from src.ui import ResizablePixmapItem
+        plant = next(os.path.join("images/decoration", name)
+                     for name in sorted(os.listdir("images/decoration")) if 'plant' in name)
+        self.ui.scene.addItem(ResizablePixmapItem(QtGui.QPixmap(plant), plant))
+        self.logic.spawn_poop(400, 300)
+        self.logic.save_game()
+        self.logic.load_game()
+        self.assertEqual(len(self.logic.poop_items), 1)
+        self.clean()
+        self.assertEqual(self.poops(), [])
+        self.assertIn(plant, [getattr(item, 'filename', None)      # that is no poop
+                              for item in self.ui.scene.items()])
+
+
 class SceneClearingTests(unittest.TestCase):
 
     def test_4a_a_newborns_tank_keeps_its_buttons_and_its_walls(self):

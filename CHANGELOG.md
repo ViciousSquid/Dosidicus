@@ -14,6 +14,7 @@
 - The Smoke Screen achievement has a cloud for its icon, not a heart
 - German is complete: 493 missing texts added, and a squid is now a "Kalmar"
 - Fixed: the FEED, CLEAN and MEDICINE buttons no longer disappear when a new squid hatches
+- Fixed: cleaning removes every poop, also at the left edge of the tank and in saved games, where some could never be cleaned
 - Fixed: a sleeping squid keeps its own size and colour
 - Fixed: a squid stops at its food instead of swimming past it at higher speeds
 - Fixed: a crash at startup when run from source with the newest PyQt5
